@@ -4,18 +4,22 @@
   The host uses templates/status.html from the active theme instead of its
   built-in template. Available data:
 
-    .Title        page title
-    .Description  optional subtitle
-    .UpdatedAt    time.Time of the last check run
-    .Monitors     []struct{
-                     Name      string
-                     Status    string   // "up" | "down" | "degraded"
-                     Uptime    float64  // 0..100 over the retention window
-                     History   []string // per-bucket status, oldest first
-                     Message   string
-                   }
-    .Incidents    []struct{ Title, Body string; StartedAt, ResolvedAt time.Time }
-    .LogoURL      optional logo URL
+    .Title         page title
+    .Description   optional subtitle
+    .LogoURL       optional logo URL, empty when the theme ships none
+    .GeneratedAt   RFC3339 timestamp of this render
+    .Timezone      configured timezone
+    .Overall       "up" | "down" | "pending"
+    .RefreshSec    how often the page reloads itself
+    .Monitors      []struct{
+                      ID, Name, Target string
+                      Status     string   // "up" | "down" | "pending"
+                      Uptime     float64  // 0..1 over the last 24 hours
+                      HasUptime  bool     // false when nothing was recorded
+                      LastMessage string
+                      Days       []struct{ Date string; Ratio float64; Class string }
+                    }
+    .Incidents     []struct{ MonitorName, ProbeID, StartedAt, Since, Error string }
 */}}
 <!doctype html>
 <html lang="en">
@@ -23,6 +27,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="{{ .RefreshSec }}">
   <title>{{ .Title }}</title>
   <link rel="stylesheet" href="/status/theme.css">
 </head>
@@ -32,7 +37,7 @@
       {{ if .LogoURL }}<img class="status-logo" src="{{ .LogoURL }}" alt="">{{ end }}
       <h1>{{ .Title }}</h1>
       {{ if .Description }}<p class="status-description">{{ .Description }}</p>{{ end }}
-      <p class="status-updated">last check {{ .UpdatedAt.Format "2006-01-02 15:04:05 MST" }}</p>
+      <p class="status-updated">last check {{ .GeneratedAt }} · {{ .Timezone }}</p>
     </header>
 
     <section class="monitors">
@@ -41,10 +46,12 @@
         <span class="monitor-status {{ .Status }}">{{ .Status }}</span>
         <h2 class="monitor-name">{{ .Name }}</h2>
         <div class="uptime-bar">
-          {{ range .History }}<span class="uptime-bar-segment {{ . }}"></span>{{ end }}
+          {{ range .Days }}<span class="uptime-bar-segment {{ .Class }}" title="{{ .Date }}"></span>{{ end }}
         </div>
-        <p class="monitor-uptime">{{ printf "%.2f" .Uptime }}% uptime</p>
-        {{ if .Message }}<p class="monitor-message">{{ .Message }}</p>{{ end }}
+        <p class="monitor-uptime">
+          {{ if .HasUptime }}{{ printf "%.2f" .Uptime }}% uptime{{ else }}no data{{ end }}
+        </p>
+        {{ if and (eq .Status "down") .LastMessage }}<p class="monitor-message">{{ .LastMessage }}</p>{{ end }}
       </article>
       {{ end }}
     </section>
@@ -54,9 +61,9 @@
       <h2>incidents</h2>
       {{ range .Incidents }}
       <div class="incident">
-        <p class="incident-title">{{ .Title }}</p>
-        <p class="incident-body">{{ .Body }}</p>
-        <p class="incident-time">{{ .StartedAt.Format "2006-01-02 15:04 MST" }}</p>
+        <p class="incident-title">{{ .MonitorName }}</p>
+        <p class="incident-body">{{ .Error }}</p>
+        <p class="incident-time">down for {{ .Since }} · started {{ .StartedAt }}{{ if .ProbeID }} · {{ .ProbeID }}{{ end }}</p>
       </div>
       {{ end }}
     </section>

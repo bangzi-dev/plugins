@@ -107,6 +107,14 @@ body {
   content: " WARN";
 }
 
+.monitor-status.pending {
+  color: var(--bangzi-muted);
+}
+
+.monitor-status.pending::after {
+  content: " ?";
+}
+
 .uptime-bar {
   display: flex;
   gap: 2px;
@@ -129,6 +137,11 @@ body {
 
 .uptime-bar-segment.degraded {
   background: var(--bangzi-degraded);
+}
+
+.uptime-bar-segment.none {
+  background: var(--bangzi-border);
+  opacity: 0.45;
 }
 
 .monitor-uptime {
