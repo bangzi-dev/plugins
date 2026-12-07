@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+'use strict';
+
+// Verifies registry.json against the packages on disk: every entry must have a
+// package directory whose manifest and npm version match, and every package
+// directory must be catalogued. Runs in CI and as part of `bun test`.
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const REQUIRED_FIELDS = [
+  'id',
+  'name',
+  'version',
+  'description',
+  'author',
+  'npmPackage',
+  'source',
+  'kind',
+  'hostApiVersion',
+  'homepage',
+];
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function packageDirs() {
+  const dir = path.join(ROOT, 'packages');
+  return fs
+    .readdirSync(dir)
+    .map((name) => path.join(dir, name))
+    .filter((entry) => fs.statSync(entry).isDirectory())
+    .sort();
+}
+
+function checkRegistry() {
+  const errors = [];
+  const registry = readJson(path.join(ROOT, 'registry.json'));
+
+  if (typeof registry.version !== 'number') errors.push('registry.json: top-level "version" must be a number');
+  if (typeof registry.updatedAt !== 'string' || registry.updatedAt === '') {
+    errors.push('registry.json: top-level "updatedAt" must be a non-empty string');
+  }
+  if (!Array.isArray(registry.plugins)) {
+    errors.push('registry.json: "plugins" must be an array');
+    return { errors, registry };
+  }
+
+  const ids = registry.plugins.map((entry) => entry.id);
+  const sorted = ids.slice().sort();
+  if (ids.join('|') !== sorted.join('|')) {
+    errors.push('registry.json: entries must be sorted by id (got ' + ids.join(', ') + ')');
+  }
+
+  const seen = new Set();
+  for (const entry of registry.plugins) {
+    for (const field of REQUIRED_FIELDS) {
+      if (typeof entry[field] !== 'string' || entry[field] === '') {
+        errors.push('registry.json: entry "' + (entry.id || '?') + '" is missing a non-empty "' + field + '"');
+      }
+    }
+    if (entry.source !== 'official' && entry.source !== 'community') {
+      errors.push('registry.json: entry "' + entry.id + '" has an unknown source "' + entry.source + '"');
+    }
+    if (seen.has(entry.id)) errors.push('registry.json: duplicate id "' + entry.id + '"');
+    seen.add(entry.id);
+
+    if (entry.source !== 'official') continue;
+
+    const dir = path.join(ROOT, 'packages', entry.id);
+    if (!fs.existsSync(dir)) {
+      errors.push('registry.json: official entry "' + entry.id + '" has no packages/' + entry.id + ' directory');
+      continue;
+    }
+    const manifest = readJson(path.join(dir, 'manifest.json'));
+    const pkg = readJson(path.join(dir, 'package.json'));
+    if (manifest.version !== entry.version) {
+      errors.push('registry.json: "' + entry.id + '" version ' + entry.version + ' != manifest version ' + manifest.version);
+    }
+    if (pkg.version !== entry.version) {
+      errors.push('registry.json: "' + entry.id + '" version ' + entry.version + ' != package.json version ' + pkg.version);
+    }
+    if (pkg.name !== entry.npmPackage) {
+      errors.push('registry.json: "' + entry.id + '" npmPackage ' + entry.npmPackage + ' != package name ' + pkg.name);
+    }
+    if (manifest.kind !== entry.kind) {
+      errors.push('registry.json: "' + entry.id + '" kind ' + entry.kind + ' != manifest kind ' + manifest.kind);
+    }
+    if (manifest.hostApiVersion !== entry.hostApiVersion) {
+      errors.push(
+        'registry.json: "' + entry.id + '" hostApiVersion ' + entry.hostApiVersion + ' != manifest ' + manifest.hostApiVersion
+      );
+    }
+  }
+
+  for (const dir of packageDirs()) {
+    const id = path.basename(dir);
+    if (!seen.has(id)) errors.push('packages/' + id + ' is not catalogued in registry.json');
+  }
+
+  return { errors, registry };
+}
+
+function main() {
+  const { errors, registry } = checkRegistry();
+  for (const error of errors) console.error('error: ' + error);
+  console.log(registry.plugins.length + ' registry entries checked, ' + errors.length + ' problem(s)');
+  process.exit(errors.length > 0 ? 1 : 0);
+}
+
+module.exports = { checkRegistry, REQUIRED_FIELDS };
+
+if (require.main === module) main();

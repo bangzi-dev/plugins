@@ -1,0 +1,103 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "bangzi-plugins",
+    },
+    "devkit": {
+      "name": "@bangzi-dev/devkit",
+      "version": "1.0.0",
+      "bin": {
+        "bangzi-plugin-validate": "validate.js",
+      },
+    },
+    "packages/bark": {
+      "name": "@bangzi-dev/plugin-bark",
+      "version": "1.0.0",
+    },
+    "packages/check-mongodb": {
+      "name": "@bangzi-dev/plugin-check-mongodb",
+      "version": "1.0.0",
+    },
+    "packages/check-mysql": {
+      "name": "@bangzi-dev/plugin-check-mysql",
+      "version": "1.0.0",
+    },
+    "packages/check-postgres": {
+      "name": "@bangzi-dev/plugin-check-postgres",
+      "version": "1.0.0",
+    },
+    "packages/check-redis": {
+      "name": "@bangzi-dev/plugin-check-redis",
+      "version": "1.0.0",
+    },
+    "packages/dingtalk": {
+      "name": "@bangzi-dev/plugin-dingtalk",
+      "version": "1.0.0",
+    },
+    "packages/email": {
+      "name": "@bangzi-dev/plugin-email",
+      "version": "1.0.0",
+    },
+    "packages/feishu": {
+      "name": "@bangzi-dev/plugin-feishu",
+      "version": "1.0.0",
+    },
+    "packages/serverchan": {
+      "name": "@bangzi-dev/plugin-serverchan",
+      "version": "1.0.0",
+    },
+    "packages/telegram": {
+      "name": "@bangzi-dev/plugin-telegram",
+      "version": "1.0.0",
+    },
+    "packages/theme-aurora": {
+      "name": "@bangzi-dev/plugin-theme-aurora",
+      "version": "1.0.0",
+    },
+    "packages/theme-paper": {
+      "name": "@bangzi-dev/plugin-theme-paper",
+      "version": "1.0.0",
+    },
+    "packages/theme-terminal": {
+      "name": "@bangzi-dev/plugin-theme-terminal",
+      "version": "1.0.0",
+    },
+    "packages/wecom": {
+      "name": "@bangzi-dev/plugin-wecom",
+      "version": "1.0.0",
+    },
+  },
+  "packages": {
+    "@bangzi-dev/devkit": ["@bangzi-dev/devkit@workspace:devkit"],
+
+    "@bangzi-dev/plugin-bark": ["@bangzi-dev/plugin-bark@workspace:packages/bark"],
+
+    "@bangzi-dev/plugin-check-mongodb": ["@bangzi-dev/plugin-check-mongodb@workspace:packages/check-mongodb"],
+
+    "@bangzi-dev/plugin-check-mysql": ["@bangzi-dev/plugin-check-mysql@workspace:packages/check-mysql"],
+
+    "@bangzi-dev/plugin-check-postgres": ["@bangzi-dev/plugin-check-postgres@workspace:packages/check-postgres"],
+
+    "@bangzi-dev/plugin-check-redis": ["@bangzi-dev/plugin-check-redis@workspace:packages/check-redis"],
+
+    "@bangzi-dev/plugin-dingtalk": ["@bangzi-dev/plugin-dingtalk@workspace:packages/dingtalk"],
+
+    "@bangzi-dev/plugin-email": ["@bangzi-dev/plugin-email@workspace:packages/email"],
+
+    "@bangzi-dev/plugin-feishu": ["@bangzi-dev/plugin-feishu@workspace:packages/feishu"],
+
+    "@bangzi-dev/plugin-serverchan": ["@bangzi-dev/plugin-serverchan@workspace:packages/serverchan"],
+
+    "@bangzi-dev/plugin-telegram": ["@bangzi-dev/plugin-telegram@workspace:packages/telegram"],
+
+    "@bangzi-dev/plugin-theme-aurora": ["@bangzi-dev/plugin-theme-aurora@workspace:packages/theme-aurora"],
+
+    "@bangzi-dev/plugin-theme-paper": ["@bangzi-dev/plugin-theme-paper@workspace:packages/theme-paper"],
+
+    "@bangzi-dev/plugin-theme-terminal": ["@bangzi-dev/plugin-theme-terminal@workspace:packages/theme-terminal"],
+
+    "@bangzi-dev/plugin-wecom": ["@bangzi-dev/plugin-wecom@workspace:packages/wecom"],
+  }
+}

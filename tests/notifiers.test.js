@@ -1,0 +1,269 @@
+'use strict';
+
+const { test, expect, describe } = require('bun:test');
+const nodeCrypto = require('node:crypto');
+const path = require('node:path');
+
+const { createMockHost, loadPlugin } = require('../devkit/mock-host');
+
+const PACKAGES = path.join(__dirname, '..', 'packages');
+const NOW = 1700000000000;
+
+const EVENT = {
+  type: 'down',
+  monitor: { id: 'm1', name: 'API', url: 'https://api.example.com', kind: 'http' },
+  check: { status: 'down', latencyMs: 1234, statusCode: 502, error: 'bad gateway' },
+  incident: { startedAt: '2026-12-08T00:00:00Z', consecutiveFailures: 3 },
+  occurredAt: '2026-12-08T00:00:00Z',
+  probe: 'shanghai',
+};
+
+function setup(id, options) {
+  const host = createMockHost(Object.assign({ now: () => NOW }, options));
+  const { plugin } = loadPlugin(path.join(PACKAGES, id), host);
+  return { host: host, plugin: plugin };
+}
+
+function ok(body) {
+  return { http: { responses: [{ status: 200, body: body }] } };
+}
+
+function request(host) {
+  expect(host.mock.requests.length).toBe(1);
+  return host.mock.requests[0];
+}
+
+describe('dingtalk', () => {
+  test('signing mode signs the URL and posts markdown', () => {
+    const { host, plugin } = setup('dingtalk', ok('{"errcode":0,"errmsg":"ok"}'));
+    const result = plugin.notify(EVENT, { accessToken: 'TOKEN', secret: 'SEC', atMobiles: ['13800000000'] });
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.method).toBe('POST');
+    expect(req.headers['Content-Type']).toBe('application/json');
+    expect(req.timeoutMs).toBe(8000);
+
+    const url = new URL(req.url);
+    expect(url.origin + url.pathname).toBe('https://oapi.dingtalk.com/robot/send');
+    expect(url.searchParams.get('access_token')).toBe('TOKEN');
+    expect(url.searchParams.get('timestamp')).toBe('1700000000000');
+
+    const expected = nodeCrypto.createHmac('sha256', 'SEC').update('1700000000000\nSEC').digest('base64');
+    expect(url.searchParams.get('sign')).toBe(expected);
+    expect(req.url).toContain('sign=' + encodeURIComponent(expected));
+
+    const body = JSON.parse(req.body);
+    expect(body.msgtype).toBe('markdown');
+    expect(body.at).toEqual({ atMobiles: ['13800000000'], isAtAll: false });
+    expect(body.markdown.text).toContain('DOWN: API is unreachable');
+    expect(body.markdown.text).toContain('https://api.example.com');
+    expect(body.markdown.text).toContain('502');
+    expect(body.markdown.text).toContain('bad gateway');
+    expect(body.markdown.text).toContain('Consecutive failures: 3');
+    expect(body.markdown.text).toContain('shanghai');
+  });
+
+  test('keyword mode sends no signature and prefixes the keyword', () => {
+    const { host, plugin } = setup('dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', keyword: '监控' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://oapi.dingtalk.com/robot/send?access_token=TOKEN');
+    const body = JSON.parse(req.body);
+    expect(body.markdown.text.indexOf('监控')).toBe(0);
+    expect(body.markdown.title.indexOf('监控')).toBe(0);
+    expect(body.at.atMobiles).toEqual([]);
+  });
+
+  test('a DingTalk error code throws', () => {
+    const { plugin } = setup('dingtalk', ok('{"errcode":310000,"errmsg":"keywords not found"}'));
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN' })).toThrow(/keywords not found/);
+  });
+
+  test('test() sends a test message', () => {
+    const { host, plugin } = setup('dingtalk', ok('{"errcode":0}'));
+    const result = plugin.test({ accessToken: 'TOKEN' });
+    expect(result.ok).toBe(true);
+    expect(typeof result.message).toBe('string');
+    expect(JSON.parse(request(host).body).markdown.text).toContain('test notification');
+  });
+
+  test('the host whitelist is enforced', () => {
+    const { plugin } = setup('dingtalk', { network: ['example.com'], http: { responses: [{ status: 200, body: '{}' }] } });
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN' })).toThrow(/permissions.network/);
+  });
+});
+
+describe('feishu', () => {
+  test('signature and text payload', () => {
+    const { host, plugin } = setup('feishu', ok('{"code":0,"msg":"success"}'));
+    plugin.notify(EVENT, { token: 'HOOKTOKEN', secret: 'SEC' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://open.feishu.cn/open-apis/bot/v2/hook/HOOKTOKEN');
+
+    const body = JSON.parse(req.body);
+    expect(body.msg_type).toBe('text');
+    expect(body.timestamp).toBe('1700000000');
+    expect(body.sign).toBe(nodeCrypto.createHmac('sha256', 'SEC').update('1700000000\nSEC').digest('base64'));
+    expect(body.content.text).toContain('DOWN: API is unreachable');
+  });
+
+  test('the legacy StatusCode response is accepted', () => {
+    const { plugin } = setup('feishu', ok('{"StatusCode":0,"StatusMessage":"success"}'));
+    expect(plugin.notify(EVENT, { token: 'HOOKTOKEN' })).toEqual({ ok: true });
+  });
+
+  test('a non-zero code throws', () => {
+    const { plugin } = setup('feishu', ok('{"code":19021,"msg":"sign match fail"}'));
+    expect(() => plugin.notify(EVENT, { token: 'HOOKTOKEN', secret: 'SEC' })).toThrow(/sign match fail/);
+  });
+});
+
+describe('wecom', () => {
+  test('markdown payload by default', () => {
+    const { host, plugin } = setup('wecom', ok('{"errcode":0,"errmsg":"ok"}'));
+    plugin.notify(EVENT, { key: 'KEY' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=KEY');
+    const body = JSON.parse(req.body);
+    expect(body.msgtype).toBe('markdown');
+    expect(body.markdown.content).toContain('DOWN: API is unreachable');
+  });
+
+  test('text mode carries the mention list', () => {
+    const { host, plugin } = setup('wecom', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { key: 'KEY', messageType: 'text', mentionedMobiles: ['13800000000'] });
+
+    const body = JSON.parse(request(host).body);
+    expect(body.msgtype).toBe('text');
+    expect(body.text.mentioned_mobile_list).toEqual(['13800000000']);
+  });
+
+  test('markdown mode renders mentions as text', () => {
+    const { host, plugin } = setup('wecom', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { key: 'KEY', mentionedMobiles: ['13800000000'] });
+    expect(JSON.parse(request(host).body).markdown.content).toContain('@13800000000');
+  });
+
+  test('a non-zero errcode throws', () => {
+    const { plugin } = setup('wecom', ok('{"errcode":93000,"errmsg":"invalid webhook url"}'));
+    expect(() => plugin.notify(EVENT, { key: 'KEY' })).toThrow(/invalid webhook url/);
+  });
+});
+
+describe('serverchan', () => {
+  test('posts title and desp to the SendKey endpoint', () => {
+    const { host, plugin } = setup('serverchan', ok('{"code":0,"message":""}'));
+    plugin.notify(EVENT, { sendKey: 'SCT123' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://sctapi.ftqq.com/SCT123.send');
+    const body = JSON.parse(req.body);
+    expect(body.title).toContain('DOWN: API');
+    expect(body.desp).toContain('https://api.example.com');
+    expect(body.desp).toContain('bad gateway');
+  });
+
+  test('a non-zero code throws', () => {
+    const { plugin } = setup('serverchan', ok('{"code":40001,"message":"bad pushkey"}'));
+    expect(() => plugin.notify(EVENT, { sendKey: 'SCT123' })).toThrow(/bad pushkey/);
+  });
+});
+
+describe('bark', () => {
+  test('pushes to the default server', () => {
+    const { host, plugin } = setup('bark', ok('{"code":200,"message":"success"}'));
+    plugin.notify(EVENT, { deviceKey: 'DEVKEY', group: 'ops' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://api.day.app/push');
+    const body = JSON.parse(req.body);
+    expect(body.device_key).toBe('DEVKEY');
+    expect(body.group).toBe('ops');
+    expect(body.title).toContain('DOWN: API');
+    expect(body.body).toContain('bad gateway');
+  });
+
+  test('a self-hosted server on another domain is refused', () => {
+    const { plugin } = setup('bark', ok('{"code":200}'));
+    expect(() => plugin.notify(EVENT, { deviceKey: 'DEVKEY', server: 'https://bark.example.com' })).toThrow(
+      /outside the plugin network permissions/
+    );
+  });
+
+  test('a *.day.app host is accepted', () => {
+    const { host, plugin } = setup('bark', ok('{"code":200}'));
+    plugin.notify(EVENT, { deviceKey: 'DEVKEY', server: 'https://push.day.app/' });
+    expect(request(host).url).toBe('https://push.day.app/push');
+  });
+});
+
+describe('telegram', () => {
+  test('numeric chat ids are sent as numbers', () => {
+    const { host, plugin } = setup('telegram', ok('{"ok":true,"result":{"message_id":1}}'));
+    plugin.notify(EVENT, { botToken: '123456:ABC-DEF', chatId: '-1001234567890' });
+
+    const req = request(host);
+    expect(req.url).toBe('https://api.telegram.org/bot123456:ABC-DEF/sendMessage');
+    const body = JSON.parse(req.body);
+    expect(body.chat_id).toBe(-1001234567890);
+    expect(body.text).toContain('DOWN: API is unreachable');
+    expect(body.parse_mode).toBeUndefined();
+  });
+
+  test('parse mode and @username chat ids', () => {
+    const { host, plugin } = setup('telegram', ok('{"ok":true}'));
+    plugin.notify(EVENT, { botToken: 'T', chatId: '@bangzi_status', parseMode: 'Markdown' });
+    const body = JSON.parse(request(host).body);
+    expect(body.chat_id).toBe('@bangzi_status');
+    expect(body.parse_mode).toBe('Markdown');
+  });
+
+  test('a Telegram error throws', () => {
+    const { plugin } = setup('telegram', {
+      http: { responses: [{ status: 400, body: '{"ok":false,"description":"chat not found"}' }] },
+    });
+    expect(() => plugin.notify(EVENT, { botToken: 'T', chatId: '1' })).toThrow(/chat not found/);
+  });
+});
+
+describe('email', () => {
+  test('posts a Resend-shaped body with a bearer token', () => {
+    const { host, plugin } = setup('email', { http: { responses: [{ status: 200, body: '{"id":"abc"}' }] } });
+    plugin.notify(EVENT, {
+      apiKey: 're_123',
+      from: 'Bangzi <alerts@example.com>',
+      to: 'ops@example.com, oncall@example.com',
+    });
+
+    const req = request(host);
+    expect(req.url).toBe('https://api.resend.com/emails');
+    expect(req.headers.Authorization).toBe('Bearer re_123');
+    expect(req.headers['Content-Type']).toBe('application/json');
+
+    const body = JSON.parse(req.body);
+    expect(body.from).toBe('Bangzi <alerts@example.com>');
+    expect(body.to).toEqual(['ops@example.com', 'oncall@example.com']);
+    expect(body.subject).toContain('DOWN: API');
+    expect(body.text).toContain('bad gateway');
+  });
+
+  test('an endpoint outside the whitelist is refused', () => {
+    const { plugin } = setup('email', { http: { responses: [{ status: 200, body: '{}' }] } });
+    expect(() =>
+      plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com', endpoint: 'https://api.example.com/emails' })
+    ).toThrow(/outside the plugin network permissions/);
+  });
+
+  test('a non-2xx response throws', () => {
+    const { plugin } = setup('email', {
+      http: { responses: [{ status: 422, body: '{"message":"from domain not verified"}' }] },
+    });
+    expect(() => plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com' })).toThrow(
+      /from domain not verified/
+    );
+  });
+});

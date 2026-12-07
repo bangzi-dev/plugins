@@ -1,0 +1,253 @@
+'use strict';
+
+const { test, expect, describe } = require('bun:test');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const nodeCrypto = require('node:crypto');
+
+const { createMockHost, hostAllowed } = require('../devkit/mock-host');
+const { validateDir, satisfies, coversEntry } = require('../devkit/validate');
+
+const PACKAGES = path.join(__dirname, '..', 'packages');
+
+function writePlugin(dir, overrides) {
+  const files = Object.assign(
+    {
+      'package.json': {
+        name: '@bangzi-dev/plugin-demo',
+        version: '1.0.0',
+        files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
+      },
+      'manifest.json': {
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        hostApiVersion: '^1.0.0',
+        kind: 'notifier',
+        description: 'demo plugin',
+        entry: 'index.js',
+        permissions: { network: ['api.example.com'] },
+        configSchema: { type: 'object', properties: { token: { type: 'string' } } },
+      },
+      'index.js':
+        "module.exports = { notify: function (e, c) { host.http.post('https://api.example.com/hook', { body: '{}' }); return { ok: true }; }, test: function (c) { return { ok: true }; } };",
+      'README.md': '# Demo\n',
+    },
+    overrides
+  );
+
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of Object.keys(files)) {
+    const content = typeof files[name] === 'string' ? files[name] : JSON.stringify(files[name], null, 2);
+    fs.writeFileSync(path.join(dir, name), content);
+  }
+  return dir;
+}
+
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bangzi-plugin-'));
+}
+
+describe('devkit validate', () => {
+  test('every package in this repository validates', () => {
+    const dirs = fs.readdirSync(PACKAGES).map((name) => path.join(PACKAGES, name));
+    for (const dir of dirs) {
+      const report = validateDir(dir);
+      expect(report.errors).toEqual([]);
+    }
+  });
+
+  test('a minimal plugin passes', () => {
+    const report = validateDir(writePlugin(tempDir(), {}));
+    expect(report.errors).toEqual([]);
+  });
+
+  test('runtime dependencies are rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          dependencies: { axios: '^1.0.0' },
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
+        },
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/dependencies must be empty/);
+  });
+
+  test('an extra file in the files whitelist is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'lib.js'],
+        },
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/files must be exactly/);
+  });
+
+  test('a Node API in the entry file is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'index.js':
+          "module.exports = { notify: function (e, c) { setTimeout(function () {}, 1); return { ok: true }; }, test: function (c) { return { ok: true }; } };",
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/setTimeout/);
+  });
+
+  test('a host outside permissions.network is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'index.js':
+          "module.exports = { notify: function (e, c) { host.http.post('https://evil.example.net/hook', { body: '{}' }); return { ok: true }; }, test: function (c) { return { ok: true }; } };",
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/does not cover host "evil.example.net"/);
+  });
+
+  test('a runtime-built host needs a wildcard or an allowlist', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'index.js':
+          "module.exports = { notify: function (e, c) { host.http.post('https://' + c.server + '/hook', { body: '{}' }); return { ok: true }; }, test: function (c) { return { ok: true }; } };",
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/builds a request host at runtime/);
+  });
+
+  test('a version mismatch between package.json and manifest.json is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.1',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
+        },
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/must equal manifest version/);
+  });
+
+  test('an incompatible hostApiVersion is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'manifest.json': {
+          id: 'demo',
+          name: 'Demo',
+          version: '1.0.0',
+          hostApiVersion: '^2.0.0',
+          kind: 'notifier',
+          description: 'demo plugin',
+          entry: 'index.js',
+          permissions: { network: ['api.example.com'] },
+          configSchema: { type: 'object', properties: {} },
+        },
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/does not accept host API 1.0.0/);
+  });
+
+  test('a theme must not declare entry, configSchema or permissions', () => {
+    const dir = tempDir();
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'theme.css'), 'body { color: red; }\n');
+    fs.writeFileSync(path.join(dir, 'README.md'), '# Theme\n');
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: '@bangzi-dev/plugin-theme-x', version: '1.0.0', files: ['package.json', 'manifest.json', 'README.md', 'theme.css'] })
+    );
+    fs.writeFileSync(
+      path.join(dir, 'manifest.json'),
+      JSON.stringify({ id: 'theme-x', name: 'X', version: '1.0.0', hostApiVersion: '^1.0.0', kind: 'theme', description: 'x' })
+    );
+    expect(validateDir(dir).errors).toEqual([]);
+  });
+
+  test('semver range helpers', () => {
+    expect(satisfies('1.0.0', '^1.0.0')).toBe(true);
+    expect(satisfies('1.9.9', '^1.0.0')).toBe(true);
+    expect(satisfies('2.0.0', '^1.0.0')).toBe(false);
+    expect(satisfies('1.0.0', '>=1.0.0 <2.0.0')).toBe(true);
+    expect(satisfies('1.2.0', '~1.1.0')).toBe(false);
+    expect(satisfies('1.0.0', '*')).toBe(true);
+    expect(satisfies('1.0.0', '1.0.0')).toBe(true);
+  });
+
+  test('whitelist matching supports wildcards but not the bare star', () => {
+    expect(coversEntry('api.day.app', 'api.day.app')).toBe(true);
+    expect(coversEntry('*.day.app', 'push.day.app')).toBe(true);
+    expect(coversEntry('*.day.app', 'day.app')).toBe(false);
+    expect(coversEntry('*.day.app', 'evil-day.app')).toBe(false);
+    expect(hostAllowed(['*.day.app'], 'api.day.app')).toBe(true);
+  });
+});
+
+describe('devkit mock host', () => {
+  test('crypto uses byte-string semantics', () => {
+    const host = createMockHost({});
+    // 0xff must hash as one byte, not as the two-byte UTF-8 encoding of U+00FF.
+    expect(host.crypto.sha1('\u00ff', 'hex')).toBe(nodeCrypto.createHash('sha1').update(Buffer.from([0xff])).digest('hex'));
+    expect(host.crypto.hmacSha256('k', 'm', 'base64')).toBe(
+      nodeCrypto.createHmac('sha256', Buffer.from('k')).update(Buffer.from('m')).digest('base64')
+    );
+    expect(host.crypto.base64decode(host.crypto.base64encode('\u00ff'))).toBe('\u00ff');
+    expect(host.crypto.urlEncode('a b&c')).toBe('a%20b%26c');
+  });
+
+  test('kv and config are namespaced and JSON round-tripped', () => {
+    const host = createMockHost({ config: { token: 'abc' }, kv: { seen: 1 } });
+    expect(host.config.get('token')).toBe('abc');
+    expect(host.config.get('missing')).toBeUndefined();
+    expect(host.kv.get('seen')).toBe(1);
+    host.kv.set('seen', { count: 2 });
+    expect(host.kv.get('seen')).toEqual({ count: 2 });
+    host.kv.del('seen');
+    expect(host.kv.get('seen')).toBeUndefined();
+  });
+
+  test('scripted HTTP responses are consumed in order', () => {
+    const host = createMockHost({
+      http: { responses: [{ status: 200, body: 'first' }, { status: 500, body: 'second' }] },
+    });
+    expect(host.http.get('https://example.com/a').body).toBe('first');
+    expect(host.http.post('https://example.com/b', { body: 'x' }).status).toBe(500);
+    expect(host.mock.requests.map((r) => r.method)).toEqual(['GET', 'POST']);
+    expect(host.mock.requests[1].body).toBe('x');
+  });
+
+  test('sleep is capped at 5000 ms and recorded', () => {
+    const host = createMockHost({});
+    host.sleep(99999);
+    expect(host.mock.sleeps).toEqual([5000]);
+  });
+
+  test('tcp routes replay bytes and expose writes', () => {
+    const seen = [];
+    const host = createMockHost({
+      net: {
+        routes: {
+          '127.0.0.1:9': (ctl) => {
+            ctl.push(Buffer.from([1, 2, 3]));
+            ctl.onWrite((buf) => {
+              seen.push(buf.toString('utf8'));
+              ctl.push(Buffer.from('pong'));
+            });
+          },
+        },
+      },
+    });
+    const conn = host.net.connect({ host: '127.0.0.1', port: 9 });
+    expect(conn.read(3)).toBe(Buffer.from([1, 2, 3]).toString('base64'));
+    expect(conn.read(3)).toBe(null);
+    conn.write(Buffer.from('ping').toString('base64'));
+    expect(seen).toEqual(['ping']);
+    expect(conn.read(4)).toBe(Buffer.from('pong').toString('base64'));
+    conn.close();
+    expect(host.mock.connections.length).toBe(1);
+  });
+});

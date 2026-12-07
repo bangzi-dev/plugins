@@ -1,0 +1,78 @@
+name: Publish plugin
+
+# Push a path tag such as `plugin-dingtalk/v1.0.0` to publish that one package.
+on:
+  push:
+    tags:
+      - 'plugin-*/v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      # The tag is event input, so it is validated before it reaches a path.
+      - name: Resolve the package from the tag
+        id: pkg
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^plugin-[a-z0-9]+(-[a-z0-9]+)*/v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "tag '$TAG' is not of the form plugin-<id>/v<semver>" >&2
+            exit 1
+          fi
+          id="${TAG#plugin-}"
+          id="${id%/v*}"
+          version="${TAG##*/v}"
+          if [ ! -d "packages/$id" ]; then
+            echo "no package directory for $id" >&2
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Validate the changed package
+        env:
+          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
+        run: bun run devkit/validate.js "packages/$PLUGIN_ID"
+
+      - name: Verify the tag version matches package.json and manifest.json
+        env:
+          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
+          PLUGIN_VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const dir = "packages/" + process.env.PLUGIN_ID;
+            const pkg = JSON.parse(fs.readFileSync(dir + "/package.json", "utf8"));
+            const manifest = JSON.parse(fs.readFileSync(dir + "/manifest.json", "utf8"));
+            if (pkg.version !== process.env.PLUGIN_VERSION || manifest.version !== process.env.PLUGIN_VERSION) {
+              console.error("tag version " + process.env.PLUGIN_VERSION + " does not match package " + pkg.version + " / manifest " + manifest.version);
+              process.exit(1);
+            }
+          '
+
+      - name: Test
+        run: bun test
+
+      - name: Publish to npm
+        working-directory: packages/${{ steps.pkg.outputs.id }}
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

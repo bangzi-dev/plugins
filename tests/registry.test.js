@@ -1,0 +1,34 @@
+'use strict';
+
+const { test, expect, describe } = require('bun:test');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { checkRegistry } = require('../scripts/check-registry');
+
+const ROOT = path.join(__dirname, '..');
+
+describe('registry.json', () => {
+  test('every entry matches a package directory and vice versa', () => {
+    const { errors } = checkRegistry();
+    expect(errors).toEqual([]);
+  });
+
+  test('entries are sorted and uniquely identified', () => {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+    const ids = registry.plugins.map((entry) => entry.id);
+    expect(ids).toEqual(ids.slice().sort());
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('every package on disk is catalogued with the official scope name', () => {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+    const dirs = fs.readdirSync(path.join(ROOT, 'packages'));
+    for (const id of dirs) {
+      const entry = registry.plugins.filter((plugin) => plugin.id === id)[0];
+      expect(entry).toBeDefined();
+      expect(entry.npmPackage).toBe('@bangzi-dev/plugin-' + id);
+      expect(entry.source).toBe('official');
+    }
+  });
+});

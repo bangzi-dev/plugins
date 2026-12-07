@@ -262,8 +262,9 @@ function parseTarget(target, defaultPort) {
   return { host: host, port: port };
 }
 
+// PostgreSQL wire integers are big-endian, unlike the MySQL protocol.
 function readInt32(bytes, offset) {
-  return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
+  return (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 }
 
 function readUint32(bytes, offset) {
@@ -271,7 +272,7 @@ function readUint32(bytes, offset) {
 }
 
 function pushUint32(out, value) {
-  out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
+  out.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
 }
 
 function pushCString(out, text) {
@@ -421,12 +422,13 @@ function authenticate(conn, reader, config) {
 
     if (message.type === 'E') throw new Error('PostgreSQL error: ' + parseError(message.body));
     if (message.type === 'S' || message.type === 'K' || message.type === 'N') continue;
-    if (message.type === 'Z') return; // trust authentication: no exchange needed
+    // ReadyForQuery ends the startup phase; the query phase starts after it.
+    if (message.type === 'Z') return;
 
     if (message.type !== 'R') throw new Error('unexpected PostgreSQL message "' + message.type + '" during authentication');
 
     const code = readInt32(message.body, 0);
-    if (code === 0) return; // AuthenticationOk
+    if (code === 0) continue; // AuthenticationOk, parameters and ReadyForQuery follow
 
     if (code === 3) {
       sendMessage(conn, 'p', utf8Encode(password).concat([0]));
