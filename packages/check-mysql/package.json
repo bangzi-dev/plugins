@@ -1,0 +1,30 @@
+{
+  "name": "@bangzi-dev/plugin-check-mysql",
+  "version": "1.0.0",
+  "description": "Bangzi check plugin that probes MySQL/MariaDB over the native protocol",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/check-mysql"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "check",
+    "mysql",
+    "mariadb"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

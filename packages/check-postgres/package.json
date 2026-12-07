@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-check-postgres",
+  "version": "1.0.0",
+  "description": "Bangzi check plugin that probes PostgreSQL over the native protocol",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/check-postgres"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "check",
+    "postgresql"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

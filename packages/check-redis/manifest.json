@@ -1,0 +1,58 @@
+{
+  "id": "check-redis",
+  "name": "Redis Check",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "check",
+  "description": "Check a Redis server over RESP: optional AUTH (including the ACL user form), PING and an optional assertion command",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "ACL username",
+        "description": "Leave empty for the legacy password-only AUTH"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "database": {
+        "type": "integer",
+        "title": "Database index",
+        "description": "Optional; sent as SELECT after authentication"
+      },
+      "tls": {
+        "type": "boolean",
+        "title": "Use TLS",
+        "default": false,
+        "description": "Let the host terminate TLS; the plugin still speaks plain RESP"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": ["ping", "assert"],
+        "default": "ping",
+        "description": "ping runs PING; assert runs your own command and compares the reply"
+      },
+      "command": {
+        "type": "string",
+        "title": "Assertion command",
+        "description": "Space-separated Redis command, e.g. GET health:status"
+      },
+      "expectReply": {
+        "type": "string",
+        "title": "Expected reply",
+        "description": "Compared against the reply rendered as text"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

@@ -1,0 +1,165 @@
+/*
+ * Paper theme for the Bangzi status page.
+ *
+ * Light, editorial and quiet: it is meant to be read on a phone in daylight
+ * during an incident, so contrast is high and decoration is minimal.
+ */
+
+:root {
+  --bangzi-bg: #f7f3ea;
+  --bangzi-fg: #2b2620;
+  --bangzi-muted: #7a7062;
+  --bangzi-card: #fffdf8;
+  --bangzi-border: #e3dacb;
+  --bangzi-up: #2f7d4f;
+  --bangzi-down: #b3261e;
+  --bangzi-degraded: #a86a00;
+  --bangzi-accent: #8a5a2b;
+  --bangzi-radius: 4px;
+  --bangzi-font: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+body {
+  background: var(--bangzi-bg);
+  color: var(--bangzi-fg);
+  font-family: var(--bangzi-font);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.bangzi-status {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 5rem;
+}
+
+.status-header {
+  border-bottom: 3px double var(--bangzi-border);
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+}
+
+.status-header h1 {
+  font-size: 2.25rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
+}
+
+.status-header .status-description {
+  color: var(--bangzi-muted);
+  font-style: italic;
+  margin: 0 0 0.5rem;
+}
+
+.status-header .status-updated {
+  color: var(--bangzi-muted);
+  font-size: 0.8125rem;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+
+.monitor {
+  background: var(--bangzi-card);
+  border: 1px solid var(--bangzi-border);
+  border-radius: var(--bangzi-radius);
+  box-shadow: 0 1px 2px rgba(43, 38, 32, 0.06);
+  padding: 1.125rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.monitor-name {
+  font-size: 1.125rem;
+  font-weight: 400;
+  margin: 0;
+}
+
+.monitor-status {
+  float: right;
+  font-size: 0.75rem;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.monitor-status.up {
+  color: var(--bangzi-up);
+}
+
+.monitor-status.down {
+  color: var(--bangzi-down);
+}
+
+.monitor-status.degraded {
+  color: var(--bangzi-degraded);
+}
+
+.uptime-bar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  margin: 0.875rem 0 0.5rem;
+}
+
+.uptime-bar-segment {
+  flex: 1;
+  background: var(--bangzi-border);
+}
+
+.uptime-bar-segment.up {
+  background: var(--bangzi-up);
+}
+
+.uptime-bar-segment.down {
+  background: var(--bangzi-down);
+}
+
+.uptime-bar-segment.degraded {
+  background: var(--bangzi-degraded);
+}
+
+.monitor-uptime {
+  color: var(--bangzi-muted);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.incident {
+  border-top: 1px solid var(--bangzi-border);
+  padding: 0.75rem 0;
+}
+
+.incident-title {
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.incident-time {
+  color: var(--bangzi-muted);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.footer {
+  border-top: 3px double var(--bangzi-border);
+  color: var(--bangzi-muted);
+  font-size: 0.8125rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  text-align: center;
+}
+
+.footer a {
+  color: var(--bangzi-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.status-logo {
+  height: 2.5rem;
+  width: auto;
+  margin-bottom: 1rem;
+}

@@ -1,0 +1,166 @@
+/*
+ * Terminal theme for the Bangzi status page.
+ *
+ * Everything is driven by the custom properties below so the host's own
+ * markup only has to expose the class names documented in README.md.
+ */
+
+:root {
+  --bangzi-bg: #050805;
+  --bangzi-fg: #7dffa0;
+  --bangzi-muted: #3f8f5a;
+  --bangzi-card: #0b120c;
+  --bangzi-border: #1c3a24;
+  --bangzi-up: #7dffa0;
+  --bangzi-down: #ff5f5f;
+  --bangzi-degraded: #ffd75f;
+  --bangzi-accent: #7dffa0;
+  --bangzi-radius: 0;
+  --bangzi-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--bangzi-bg);
+  color: var(--bangzi-fg);
+  font-family: var(--bangzi-font);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.bangzi-status {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.bangzi-status::before {
+  content: "$ bangzi status --watch";
+  display: block;
+  color: var(--bangzi-muted);
+  margin-bottom: 1.5rem;
+}
+
+.status-header h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 0.25rem;
+}
+
+.status-header h1::before {
+  content: "> ";
+  color: var(--bangzi-muted);
+}
+
+.status-header .status-updated {
+  color: var(--bangzi-muted);
+  font-size: 0.8125rem;
+}
+
+.monitor {
+  background: var(--bangzi-card);
+  border: 1px solid var(--bangzi-border);
+  border-radius: var(--bangzi-radius);
+  padding: 0.875rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.monitor-name::before {
+  content: "[ ";
+  color: var(--bangzi-muted);
+}
+
+.monitor-name::after {
+  content: " ]";
+  color: var(--bangzi-muted);
+}
+
+.monitor-status {
+  float: right;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+}
+
+.monitor-status.up {
+  color: var(--bangzi-up);
+}
+
+.monitor-status.up::after {
+  content: " OK";
+}
+
+.monitor-status.down {
+  color: var(--bangzi-down);
+}
+
+.monitor-status.down::after {
+  content: " FAIL";
+}
+
+.monitor-status.degraded {
+  color: var(--bangzi-degraded);
+}
+
+.monitor-status.degraded::after {
+  content: " WARN";
+}
+
+.uptime-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 0.75rem 0 0.375rem;
+}
+
+.uptime-bar-segment {
+  flex: 1;
+  background: var(--bangzi-border);
+}
+
+.uptime-bar-segment.up {
+  background: var(--bangzi-up);
+}
+
+.uptime-bar-segment.down {
+  background: var(--bangzi-down);
+}
+
+.uptime-bar-segment.degraded {
+  background: var(--bangzi-degraded);
+}
+
+.monitor-uptime {
+  color: var(--bangzi-muted);
+  font-size: 0.75rem;
+}
+
+.incident {
+  border-left: 2px solid var(--bangzi-down);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.incident-title {
+  color: var(--bangzi-down);
+}
+
+.footer {
+  color: var(--bangzi-muted);
+  border-top: 1px solid var(--bangzi-border);
+  margin-top: 2rem;
+  padding-top: 1rem;
+  font-size: 0.75rem;
+}
+
+.footer a {
+  color: var(--bangzi-accent);
+  text-decoration: underline;
+}
+
+.status-logo {
+  height: 2rem;
+  width: auto;
+  filter: grayscale(1) brightness(1.4);
+}

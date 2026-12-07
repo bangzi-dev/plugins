@@ -1,0 +1,30 @@
+{
+  "name": "@bangzi-dev/plugin-theme-terminal",
+  "version": "1.0.0",
+  "description": "Bangzi status page theme: green-on-black terminal",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/theme-terminal"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "theme",
+    "status-page"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "README.md",
+    "theme.css",
+    "logo.svg",
+    "templates/status.html"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-check-mongodb",
+  "version": "1.0.0",
+  "description": "Bangzi check plugin that probes MongoDB over the OP_MSG wire protocol",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/check-mongodb"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "check",
+    "mongodb"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

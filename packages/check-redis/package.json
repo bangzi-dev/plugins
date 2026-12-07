@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-check-redis",
+  "version": "1.0.0",
+  "description": "Bangzi check plugin that probes Redis over the RESP protocol",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/check-redis"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "check",
+    "redis"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

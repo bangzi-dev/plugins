@@ -1,0 +1,10 @@
+{
+  "id": "theme-paper",
+  "name": "Paper Theme",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "theme",
+  "description": "A light editorial status page theme: warm paper background, serif headings and soft rules",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper"
+}

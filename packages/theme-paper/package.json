@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-theme-paper",
+  "version": "1.0.0",
+  "description": "Bangzi status page theme: warm paper and serif type",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/theme-paper"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "theme",
+    "status-page"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "README.md",
+    "theme.css",
+    "logo.svg"
+  ]
+}

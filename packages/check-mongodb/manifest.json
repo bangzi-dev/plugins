@@ -1,0 +1,48 @@
+{
+  "id": "check-mongodb",
+  "name": "MongoDB Check",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "check",
+  "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Optional; leave empty for an unauthenticated deployment"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "authSource": {
+        "type": "string",
+        "title": "Authentication database",
+        "default": "admin",
+        "description": "Database the user was created in"
+      },
+      "database": {
+        "type": "string",
+        "title": "Ping database",
+        "default": "admin",
+        "description": "Database the ping command runs against"
+      },
+      "tls": {
+        "type": "boolean",
+        "title": "Use TLS",
+        "default": false,
+        "description": "Required by MongoDB Atlas; the host terminates TLS"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" width="120" height="40" role="img" aria-label="Bangzi">
+  <rect width="120" height="40" fill="#f7f3ea"/>
+  <circle cx="18" cy="20" r="9" fill="none" stroke="#8a5a2b" stroke-width="2"/>
+  <path d="M18 13v7l5 3" fill="none" stroke="#8a5a2b" stroke-width="2" stroke-linecap="round"/>
+  <text x="36" y="26" font-family="Georgia, serif" font-size="18" fill="#2b2620">bangzi</text>
+</svg>

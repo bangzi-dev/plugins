@@ -1,0 +1,77 @@
+{
+  "id": "check-mysql",
+  "name": "MySQL / MariaDB Check",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "check",
+  "description": "Check a MySQL or MariaDB server over the native protocol: authenticate, run a query and optionally assert on the result",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["username"],
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Monitoring account; give it read-only privileges"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "database": {
+        "type": "string",
+        "title": "Database",
+        "description": "Optional; sent in the handshake so the session starts in this schema"
+      },
+      "tls": {
+        "type": "boolean",
+        "title": "Use TLS",
+        "default": false,
+        "description": "Let the host terminate TLS; the plugin still speaks the plain protocol"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": ["liveness", "assert"],
+        "default": "liveness",
+        "description": "liveness authenticates and runs SELECT 1; assert runs your own query and checks the result"
+      },
+      "query": {
+        "type": "string",
+        "title": "Assertion query",
+        "description": "SQL executed in assert mode; keep it aggregate or LIMIT-bounded"
+      },
+      "expectColumn": {
+        "type": "string",
+        "title": "Expected column",
+        "default": "0",
+        "description": "Column name or zero-based index to assert on"
+      },
+      "expectOperator": {
+        "type": "string",
+        "title": "Comparison",
+        "enum": ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "notEmpty", "empty"],
+        "default": "eq"
+      },
+      "expectValue": {
+        "type": "string",
+        "title": "Expected value"
+      },
+      "maxRows": {
+        "type": "integer",
+        "title": "Row limit",
+        "default": 10,
+        "maximum": 1000,
+        "description": "The check fails if the query returns more rows than this"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

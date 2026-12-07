@@ -152,7 +152,7 @@ function validatePluginFiles(files, report) {
 }
 
 function validateNetwork(manifest, source, report) {
-  const network = manifest.permissions.network;
+  const network = (manifest.permissions && manifest.permissions.network) || [];
   const hasWildcard = network.some((entry) => String(entry).charAt(0) === '*');
 
   for (const hostname of extractHosts(source)) {
@@ -306,9 +306,14 @@ function validateDir(dir) {
 
   if (manifest.entry === undefined) report.errors.push('manifest.entry is required');
   const network = manifest.permissions && manifest.permissions.network;
-  if (!Array.isArray(network) || network.length === 0) {
-    report.errors.push('manifest.permissions.network must be a non-empty array');
+  if (!Array.isArray(network)) {
+    report.errors.push('manifest.permissions.network must be an array');
   } else {
+    // A check plugin dials the target the operator configured, so an empty
+    // whitelist is correct there; a notifier must declare what it calls.
+    if (kind === 'notifier' && network.length === 0) {
+      report.errors.push('manifest.permissions.network must not be empty for a notifier');
+    }
     for (const entry of network) {
       if (typeof entry !== 'string' || entry === '' || entry.indexOf('/') >= 0 || entry.indexOf(':') >= 0) {
         report.errors.push('permissions.network entry "' + entry + '" must be a bare hostname or *.domain');

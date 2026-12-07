@@ -1,0 +1,10 @@
+{
+  "id": "theme-aurora",
+  "name": "Aurora Theme",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "theme",
+  "description": "A dark status page theme with an aurora gradient backdrop, translucent cards and rounded geometry",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora"
+}
