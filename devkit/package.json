@@ -1,0 +1,23 @@
+{
+  "name": "@bangzi-dev/devkit",
+  "version": "1.0.0",
+  "description": "Plugin development kit for Bangzi: host type declarations, a Node-compatible host mock and a manifest validator",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "devkit"
+  },
+  "main": "mock-host.js",
+  "types": "host.d.ts",
+  "bin": {
+    "bangzi-plugin-validate": "validate.js"
+  },
+  "files": [
+    "host.d.ts",
+    "mock-host.js",
+    "validate.js",
+    "README.md"
+  ]
+}

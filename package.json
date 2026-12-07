@@ -1,0 +1,20 @@
+{
+  "name": "bangzi-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Official plugin monorepo for Bangzi, the lightweight self-hosted uptime monitor",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git"
+  },
+  "workspaces": [
+    "devkit",
+    "packages/*"
+  ],
+  "scripts": {
+    "validate": "bun run devkit/validate.js --all",
+    "check:registry": "bun run scripts/check-registry.js",
+    "test": "bun test"
+  }
+}

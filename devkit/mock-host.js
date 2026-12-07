@@ -1,0 +1,293 @@
+'use strict';
+
+// Node/Bun-compatible mock of the Bangzi plugin host API.
+//
+// The real runtime is goja, not Node: a plugin runs in a sandbox with no event
+// loop, no module loader and no Node built-ins. This mock exists so plugin
+// logic can be unit-tested in Node before it is loaded into the host; it is not
+// a second runtime and it does not add capabilities the host does not have.
+// Everything the mock does beyond the documented contract (recording requests,
+// scripted responses, fake TCP servers) is test scaffolding.
+//
+// The crypto helpers use byte-string semantics: every UTF-16 code unit of the
+// input contributes its low byte, which is what protocol code needs in order
+// to hash or sign arbitrary binary data.
+
+const nodeCrypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function toBuffer(value) {
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (Array.isArray(value)) return Buffer.from(value);
+  throw new Error('mock host: expected bytes (Buffer, Uint8Array or number[])');
+}
+
+function byteString(value) {
+  return Buffer.from(String(value), 'latin1');
+}
+
+function digestToString(buf, encoding) {
+  return buf.toString(encoding === 'hex' ? 'hex' : 'base64');
+}
+
+function hostnameOf(url) {
+  const match = /^https?:\/\/([^/?#:]+|\[[^\]]+\])/i.exec(String(url));
+  return match ? match[1].toLowerCase() : '';
+}
+
+/** Matches a hostname against one manifest whitelist entry (exact or `*.domain`). */
+function hostAllowed(patterns, hostname) {
+  for (const raw of patterns) {
+    const pattern = String(raw).toLowerCase();
+    if (pattern === hostname) return true;
+    if (pattern.charAt(0) === '*' && pattern.charAt(1) === '.') {
+      const suffix = pattern.slice(1);
+      if (hostname.length > suffix.length && hostname.endsWith(suffix)) return true;
+    }
+  }
+  return false;
+}
+
+function createHttp(options, records) {
+  const responses = Array.isArray(options.responses) ? options.responses.slice() : [];
+  const handler = typeof options.handler === 'function' ? options.handler : null;
+  const fallback = options.fallback || { status: 200, body: '{}', headers: {} };
+  const network = Array.isArray(options.network) ? options.network : null;
+
+  function call(method, url, opts) {
+    const o = opts || {};
+    const request = {
+      method,
+      url: String(url),
+      headers: o.headers || {},
+      body: o.body === undefined ? null : o.body,
+      timeoutMs: o.timeoutMs === undefined ? null : o.timeoutMs,
+    };
+    records.push(request);
+
+    const hostname = hostnameOf(request.url);
+    if (!hostname) throw new Error('host.http: not an absolute http(s) URL: ' + request.url);
+    if (network && !hostAllowed(network, hostname)) {
+      throw new Error('host.http: host "' + hostname + '" is not in permissions.network');
+    }
+
+    let response = handler ? handler(request) : responses.length ? responses.shift() : fallback;
+    if (typeof response === 'function') response = response(request);
+    if (!response || typeof response !== 'object') {
+      throw new Error('mock host: a scripted HTTP response must be an object');
+    }
+    return {
+      status: response.status === undefined ? 200 : response.status,
+      body: response.body === undefined ? '' : String(response.body),
+      headers: response.headers || {},
+    };
+  }
+
+  return {
+    get(url, opts) {
+      return call('GET', url, opts);
+    },
+    post(url, opts) {
+      return call('POST', url, opts);
+    },
+  };
+}
+
+function createCrypto() {
+  return {
+    hmacSha256(key, message, encoding) {
+      return digestToString(nodeCrypto.createHmac('sha256', byteString(key)).update(byteString(message)).digest(), encoding);
+    },
+    sha256(message, encoding) {
+      return digestToString(nodeCrypto.createHash('sha256').update(byteString(message)).digest(), encoding);
+    },
+    sha1(message, encoding) {
+      return digestToString(nodeCrypto.createHash('sha1').update(byteString(message)).digest(), encoding);
+    },
+    base64encode(s) {
+      return byteString(s).toString('base64');
+    },
+    base64decode(s) {
+      return Buffer.from(String(s), 'base64').toString('latin1');
+    },
+    urlEncode(s) {
+      return encodeURIComponent(String(s));
+    },
+  };
+}
+
+function createKv(store) {
+  return {
+    get(key) {
+      const raw = store.get(String(key));
+      if (raw === undefined) return undefined;
+      try {
+        return JSON.parse(raw);
+      } catch (err) {
+        return raw;
+      }
+    },
+    set(key, value) {
+      store.set(String(key), JSON.stringify(value === undefined ? null : value));
+    },
+    del(key) {
+      store.delete(String(key));
+    },
+  };
+}
+
+function createNet(options, records) {
+  const routes = options.routes || {};
+  const udpRoutes = options.udpRoutes || {};
+
+  function connect(opts) {
+    const o = opts || {};
+    const key = String(o.host) + ':' + String(o.port);
+    const handler = routes[key];
+    if (!handler) throw new Error('mock host: no TCP route registered for ' + key);
+    records.connections.push({ host: o.host, port: o.port, tls: !!o.tls, timeoutMs: o.timeoutMs });
+
+    let pending = Buffer.alloc(0);
+    let clientClosed = false;
+    const writeListeners = [];
+
+    // The fake server drives the connection through this controller.
+    const controller = {
+      onWrite(fn) {
+        writeListeners.push(fn);
+      },
+      push(bytes) {
+        pending = Buffer.concat([pending, toBuffer(bytes)]);
+      },
+      end() {
+        pending = Buffer.alloc(0);
+        clientClosed = true;
+      },
+      isClosed() {
+        return clientClosed;
+      },
+    };
+    handler(controller);
+
+    return {
+      read(n) {
+        if (pending.length === 0) return null;
+        const want = Math.max(1, Math.min(Number(n) || pending.length, pending.length));
+        const chunk = pending.subarray(0, want);
+        pending = pending.subarray(want);
+        return chunk.toString('base64');
+      },
+      write(bytes) {
+        const buf = Buffer.from(String(bytes), 'base64');
+        for (const fn of writeListeners) fn(buf);
+        return buf.length;
+      },
+      close() {
+        clientClosed = true;
+        pending = Buffer.alloc(0);
+      },
+    };
+  }
+
+  function udp(opts) {
+    const o = opts || {};
+    const key = String(o.host) + ':' + String(o.port);
+    const handler = udpRoutes[key];
+    if (!handler) throw new Error('mock host: no UDP route registered for ' + key);
+    const send = Buffer.from(String(o.send), 'base64');
+    records.datagrams.push({ host: o.host, port: o.port, send: send.toString('base64') });
+    const reply = handler(send);
+    if (reply === null || reply === undefined) return null;
+    const buf = toBuffer(reply);
+    return buf.subarray(0, o.readMaxBytes || buf.length).toString('base64');
+  }
+
+  return { connect, udp };
+}
+
+/**
+ * Builds a mock `host` object.
+ *
+ * options.http      { handler, responses, fallback, network } — scripted HTTP
+ * options.net       { routes: { 'host:port': controller => {} }, udpRoutes }
+ * options.config    object backing `host.config.get`
+ * options.kv        object of pre-seeded key/value pairs
+ * options.now       function returning a fixed timestamp (for signing tests)
+ * options.network   shorthand whitelist for host.http
+ * options.verbose   echo host.log calls to the console
+ */
+function createMockHost(options) {
+  const opts = options || {};
+  const records = { requests: [], logs: [], sleeps: [], connections: [], datagrams: [] };
+  const kvStore = new Map();
+  if (opts.kv) {
+    for (const key of Object.keys(opts.kv)) kvStore.set(key, JSON.stringify(opts.kv[key]));
+  }
+  const config = opts.config || {};
+  const httpOptions = Object.assign({}, opts.http);
+  if (opts.network && !httpOptions.network) httpOptions.network = opts.network;
+
+  const host = {
+    http: createHttp(httpOptions, records.requests),
+    crypto: createCrypto(),
+    config: {
+      get(key) {
+        return Object.prototype.hasOwnProperty.call(config, key) ? config[key] : undefined;
+      },
+    },
+    kv: createKv(kvStore),
+    log: {
+      info(msg) {
+        records.logs.push({ level: 'info', message: String(msg) });
+        if (opts.verbose) console.log('[plugin:info] ' + msg);
+      },
+      warn(msg) {
+        records.logs.push({ level: 'warn', message: String(msg) });
+        if (opts.verbose) console.warn('[plugin:warn] ' + msg);
+      },
+      error(msg) {
+        records.logs.push({ level: 'error', message: String(msg) });
+        if (opts.verbose) console.error('[plugin:error] ' + msg);
+      },
+    },
+    util: {
+      now: typeof opts.now === 'function' ? opts.now : () => Date.now(),
+    },
+    net: createNet(opts.net || {}, records),
+    sleep(ms) {
+      const capped = Math.max(0, Math.min(Number(ms) || 0, 5000));
+      records.sleeps.push(capped);
+      if (typeof opts.sleep === 'function') opts.sleep(capped);
+    },
+  };
+
+  // Test-only handles; the real host exposes nothing like this.
+  host.mock = {
+    requests: records.requests,
+    logs: records.logs,
+    sleeps: records.sleeps,
+    connections: records.connections,
+    datagrams: records.datagrams,
+    kv: kvStore,
+  };
+  return host;
+}
+
+/**
+ * Loads a plugin directory the way the host does: read manifest.json, compile
+ * the entry file and evaluate it with `module`, `exports` and `host` in scope.
+ * No `require` is available to the plugin, exactly like in goja.
+ */
+function loadPlugin(dir, host) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  const entry = manifest.entry || 'index.js';
+  const code = fs.readFileSync(path.join(dir, entry), 'utf8');
+  const mod = { exports: {} };
+  const factory = new Function('module', 'exports', 'host', code);
+  factory(mod, mod.exports, host);
+  return { manifest, plugin: mod.exports };
+}
+
+module.exports = { createMockHost, loadPlugin, hostAllowed };
