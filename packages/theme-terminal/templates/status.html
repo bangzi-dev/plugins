@@ -14,12 +14,14 @@
     .Monitors      []struct{
                       ID, Name, Target string
                       Status     string   // "up" | "down" | "pending"
-                      Uptime     float64  // 0..1 over the last 24 hours
+                      Uptime     float64  // 0..1 over the last 24 hours; render with the percent helper
                       HasUptime  bool     // false when nothing was recorded
                       LastMessage string
                       Days       []struct{ Date string; Ratio float64; Class string }
                     }
     .Incidents     []struct{ MonitorName, ProbeID, StartedAt, Since, Error string }
+
+  Template helpers: percent (ratio -> "98.47%"), lower.
 */}}
 <!doctype html>
 <html lang="en">
@@ -49,7 +51,7 @@
           {{ range .Days }}<span class="uptime-bar-segment {{ .Class }}" title="{{ .Date }}"></span>{{ end }}
         </div>
         <p class="monitor-uptime">
-          {{ if .HasUptime }}{{ printf "%.2f" .Uptime }}% uptime{{ else }}no data{{ end }}
+          {{ if .HasUptime }}{{ percent .Uptime }} uptime{{ else }}no data{{ end }}
         </p>
         {{ if and (eq .Status "down") .LastMessage }}<p class="monitor-message">{{ .LastMessage }}</p>{{ end }}
       </article>
