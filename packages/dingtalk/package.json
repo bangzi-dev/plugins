@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-dingtalk",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin for DingTalk group robots (signing and custom-keyword security modes)",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/dingtalk"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "dingtalk"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "telegram",
+  "name": "Telegram Bot",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to a Telegram chat through the Bot API",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["api.telegram.org"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["botToken", "chatId"],
+    "properties": {
+      "botToken": {
+        "type": "string",
+        "title": "Bot token",
+        "format": "password",
+        "description": "The token issued by @BotFather, e.g. 123456:ABC-DEF..."
+      },
+      "chatId": {
+        "type": "string",
+        "title": "Chat ID",
+        "description": "Numeric chat id, or a @channelusername; the monitor may override it per channel"
+      },
+      "parseMode": {
+        "type": "string",
+        "title": "Parse mode",
+        "enum": ["none", "Markdown", "HTML"],
+        "default": "none",
+        "description": "Formatting applied by Telegram; none sends plain text"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

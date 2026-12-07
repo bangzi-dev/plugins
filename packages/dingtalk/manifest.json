@@ -1,0 +1,44 @@
+{
+  "id": "dingtalk",
+  "name": "DingTalk Group Robot (钉钉群机器人)",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["oapi.dingtalk.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["accessToken"],
+    "properties": {
+      "accessToken": {
+        "type": "string",
+        "title": "Access Token",
+        "format": "password",
+        "description": "The access_token query parameter of the group robot webhook URL"
+      },
+      "secret": {
+        "type": "string",
+        "title": "Signing secret",
+        "format": "password",
+        "description": "Fill in when the robot uses the signature security setting; leave empty to use custom-keyword mode"
+      },
+      "keyword": {
+        "type": "string",
+        "title": "Custom keyword",
+        "description": "Fill in when the robot uses the custom keyword security setting; every message will contain it"
+      },
+      "atMobiles": {
+        "type": "array",
+        "items": { "type": "string" },
+        "title": "@ mobile numbers",
+        "description": "Phone numbers to @ in every message"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

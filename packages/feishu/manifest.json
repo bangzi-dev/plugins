@@ -1,0 +1,38 @@
+{
+  "id": "feishu",
+  "name": "Feishu Custom Bot (飞书自定义机器人)",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to a Feishu custom bot, with optional signature verification",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["open.feishu.cn"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["token"],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "Bot token",
+        "format": "password",
+        "description": "The last path segment of the bot webhook URL, e.g. the xxxxxxxx in .../open-apis/bot/v2/hook/xxxxxxxx"
+      },
+      "secret": {
+        "type": "string",
+        "title": "Signing secret",
+        "format": "password",
+        "description": "Fill in when the bot uses the signature security setting"
+      },
+      "keyword": {
+        "type": "string",
+        "title": "Custom keyword",
+        "description": "Fill in when the bot uses the custom keyword security setting; every message will contain it"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

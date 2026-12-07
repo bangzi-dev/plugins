@@ -1,0 +1,32 @@
+{
+  "id": "serverchan",
+  "name": "ServerChan (Server酱)",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts through ServerChan to WeChat, WeCom and other bound channels",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/serverchan",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["sctapi.ftqq.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["sendKey"],
+    "properties": {
+      "sendKey": {
+        "type": "string",
+        "title": "SendKey",
+        "format": "password",
+        "description": "The SendKey from sct.ftqq.com, e.g. SCT123456789abcdef"
+      },
+      "title": {
+        "type": "string",
+        "title": "Message title",
+        "description": "Overrides the generated title; the message body always carries the monitor details"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

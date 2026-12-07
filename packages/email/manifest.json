@@ -1,0 +1,48 @@
+{
+  "id": "email",
+  "name": "Email (HTTP mail API)",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Send uptime alerts by email through an HTTP mail API (Resend by default) instead of raw SMTP",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/email",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["api.resend.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["apiKey", "from", "to"],
+    "properties": {
+      "apiKey": {
+        "type": "string",
+        "title": "API key",
+        "format": "password",
+        "description": "API key of the mail provider, sent as a Bearer token"
+      },
+      "from": {
+        "type": "string",
+        "title": "From address",
+        "description": "Sender address, e.g. Bangzi <alerts@example.com>"
+      },
+      "to": {
+        "type": "string",
+        "title": "To addresses",
+        "description": "Comma-separated list of recipients"
+      },
+      "endpoint": {
+        "type": "string",
+        "title": "API endpoint",
+        "default": "https://api.resend.com/emails",
+        "description": "HTTPS endpoint that accepts a Resend-compatible JSON body"
+      },
+      "subject": {
+        "type": "string",
+        "title": "Subject override",
+        "description": "Overrides the generated subject line"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

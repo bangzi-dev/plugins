@@ -1,0 +1,38 @@
+{
+  "id": "bark",
+  "name": "Bark Push",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/bark",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["api.day.app", "*.day.app"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["deviceKey"],
+    "properties": {
+      "deviceKey": {
+        "type": "string",
+        "title": "Device key",
+        "format": "password",
+        "description": "The device key shown in the Bark app"
+      },
+      "server": {
+        "type": "string",
+        "title": "Bark server",
+        "default": "https://api.day.app",
+        "description": "Bark server base URL; must be an https host covered by the plugin's network permissions"
+      },
+      "group": {
+        "type": "string",
+        "title": "Notification group",
+        "description": "Optional Bark group name used to keep alerts together"
+      }
+    }
+  },
+  "timeoutMs": 10000
+}

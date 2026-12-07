@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-email",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin that sends alert email through an HTTP mail API",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/email"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/email",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "email"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}
