@@ -18,11 +18,15 @@
 //
 // Bun.build options are load-bearing. `format: cjs` with a CommonJS entry emits
 // the entry unwrapped at the top level, so `module.exports` survives and the
-// validator's shape checks still apply. `target: browser` is what keeps the
-// output free of Node shims; target `node` pulls in WeakMap and property
-// descriptors, and target `bun` emits `require`, `__dirname` and `__filename`,
-// all of which the plugin contract forbids. Minification is deliberately off:
-// the artifact is what ships and what a reviewer has to be able to read.
+// validator's shape checks still apply. `target: browser` is what keeps the output
+// free of interop machinery: target `node` reaches for WeakMap and property
+// descriptors, and target `bun` emits `require`, `__dirname` and `__filename`. Only
+// that last one is fatal — the host's `require` is a stub that throws, while goja
+// executes the interop helpers without complaint, so UNWANTED_SHIMS describes the
+// source rather than a sandbox limit. Minification stays off: a crash then names the
+// line it died on (`at check (<eval>:680:24)`, not `at Ee (<eval>:3:8838)`), which
+// is the only locator available to a host that loads one file and has no source map
+// to fetch, and the artifact a reviewer reads is the one that ships.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -36,7 +40,6 @@ const PACKAGES = path.join(ROOT, 'packages');
 // reviewer, and `bun run check:types`, always know which file to read.
 const SOURCE_FILES = ['plugin.ts'];
 const ARTIFACT_FILE = 'index.js';
-const RUNTIME_MODULE = '@bangzi-dev/plugin-runtime';
 
 // The banner names the file it was generated from, which is the first thing a
 // reader of a committed package needs to know.
@@ -49,9 +52,11 @@ function bannerFor(sourceFile) {
 const MAX_ARTIFACT_BYTES = 4 << 20;
 const MIN_ARTIFACT_BYTES = 400;
 
-// Tokens bun may inject that the goja sandbox has no reason to support. They are
-// not in the plugin contract's forbidden list, which is why they are checked here
-// instead of by the validator.
+// Interop machinery bun emits when a source is not CommonJS-shaped. goja runs it, so
+// this is not a load failure — it is the sign that a required module got re-exported
+// through getters instead of inlined as code, which is only a trap until someone
+// touches it dynamically. Checked here and not by the validator because it is about
+// how the entry was built, not about what a plugin may call.
 const UNWANTED_SHIMS = ['__toCommonJS', '__esModule', 'new WeakMap', 'Object.defineProperty', '??='];
 
 // Builds one source file into bundle text, without touching disk.
@@ -76,7 +81,7 @@ async function bundle(sourcePath) {
 // plus prove that nothing is left to resolve at load time. The host injects
 // `require` as a stub that throws, so a leftover import only surfaces when a user
 // installs.
-function auditBundle(text, source) {
+function auditBundle(text) {
   const problems = [];
   const stripped = stripCommentsAndStrings(text);
 
@@ -89,17 +94,9 @@ function auditBundle(text, source) {
   for (const shim of UNWANTED_SHIMS) {
     if (stripped.includes(shim)) problems.push(`bun injected an unexpected shim (${shim})`);
   }
-  // Proof that the shared runtime really was inlined rather than dropped, for the
-  // packages that ask for it. A notifier that never requires it has nothing to
-  // inline, and the byte floor below is what catches that mistake instead.
-  if (source && source.includes(RUNTIME_MODULE)) {
-    for (const helper of ['function createReader', 'function parseTarget']) {
-      if (!text.includes(helper)) problems.push(`shared runtime helper missing from bundle (${helper})`);
-    }
-  }
   const bytes = Buffer.byteLength(text, 'utf8');
   if (bytes > MAX_ARTIFACT_BYTES) problems.push(`bundle is ${bytes} bytes, over the ${MAX_ARTIFACT_BYTES} byte entry limit`);
-  if (bytes < MIN_ARTIFACT_BYTES) problems.push(`bundle is only ${bytes} bytes; the runtime was probably not inlined`);
+  if (bytes < MIN_ARTIFACT_BYTES) problems.push(`bundle is only ${bytes} bytes; the entry did not survive the bundle`);
 
   return problems;
 }
@@ -117,9 +114,8 @@ async function buildPackage(dir) {
   }
   const sourcePath = path.join(dir, sourceFile);
   const artifactPath = path.join(dir, ARTIFACT_FILE);
-  const source = fs.readFileSync(sourcePath, 'utf8');
   const text = await bundle(sourcePath);
-  const problems = auditBundle(text, source);
+  const problems = auditBundle(text);
   if (problems.length) {
     throw new Error(`${path.basename(dir)}: generated bundle is not loadable:\n  - ${problems.join('\n  - ')}`);
   }

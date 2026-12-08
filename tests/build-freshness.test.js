@@ -23,9 +23,8 @@ describe('generated bundles', () => {
     const banner = bannerFor(sourceFile);
 
     test(`packages/${id}/${ARTIFACT_FILE} is a current build of ${sourceFile}`, async () => {
-      const source = fs.readFileSync(path.join(PACKAGES, id, sourceFile), 'utf8');
       const text = await bundle(path.join(PACKAGES, id, sourceFile));
-      expect(auditBundle(text, source)).toEqual([]);
+      expect(auditBundle(text)).toEqual([]);
       const onDisk = fs.readFileSync(path.join(PACKAGES, id, ARTIFACT_FILE), 'utf8');
       expect(onDisk.startsWith(banner)).toBe(true);
       expect(onDisk.slice(banner.length)).toBe(text);

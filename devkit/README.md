@@ -171,15 +171,21 @@ does not compare permissions.
 
 `scripts/build.js` runs `bun build` (`format: "cjs"`, `target: "browser"`) over
 `plugin.ts` and refuses an artifact that breaks the contract: a forbidden token, a
-`require(` call, an ESM or interop shim the sandbox cannot execute, a missing
-`module.exports`, or a size outside the host's entry limit. That target and a
-CommonJS-shaped source are the only combination that stays plain sandbox code —
-`target: "bun"` injects `require`, `__dirname` and `__filename`, and an ESM source
-injects `__toCommonJS`. For a `.ts` file, CommonJS-shaped means `export =` at the
-bottom and `import x = require(...)` for what it takes: give a file an ESM
-`export` and a bundle that requires it gets `({})` instead — silently, and with
-the audit passing. The bun version is pinned in both workflows, so a bundle
-changes when its source changes and not when the runner upgrades, and
+`require(` call, interop machinery, a missing `module.exports`, or a size outside the
+host's entry limit. That target and a CommonJS-shaped source are what keep the bundle
+plain code — `target: "bun"` injects `require`, `__dirname` and `__filename`, and the
+host's `require` is a stub that throws. For a `.ts` file, CommonJS-shaped means
+`export =` at the bottom and `import x = require(...)` for what it takes. Give a
+required file an ESM `export` and its namespace arrives as `({})`: bun hoists the
+functions and rewrites `rt.parseTarget(...)` to the hoisted binding, so the artifact
+often still runs, and it is a dynamic access (`rt[name]`, `Object.keys(rt)`) that
+pulls in `__toCommonJS` and its getters. The shim rule refuses that shape, and since
+goja executes those helpers it reads as a statement about the source rather than a
+sandbox limit — `bun test`, which loads the built entry and calls it, is the proof the
+runtime came along. Minification stays off so a crash names the line it died on
+(`at check (<eval>:680:24)`, not `at Ee (<eval>:3:8838)`): the host loads one file and
+goja never fetches a source map. The bun version is pinned in both workflows, so a
+bundle changes when its source changes and not when the runner upgrades, and
 `tests/build-freshness.test.js` rebuilds every source and fails if the artifact on
 disk disagrees.
 
