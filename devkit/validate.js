@@ -14,6 +14,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { validateI18n } = require('./i18n');
+
 const HOST_API_VERSION = '1.2.0';
 const KINDS = ['notifier', 'check', 'theme'];
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
@@ -301,6 +303,13 @@ function validateManifestShape(manifest, report) {
   if (manifest.icon !== undefined && manifest.icon !== '') {
     const problem = iconPathProblem(manifest.icon);
     if (problem) report.errors.push('manifest.icon ' + problem);
+  }
+  // Every field of the table is optional, including the locales in it: a plugin states
+  // the languages its author is willing to stand behind and leaves the rest English.
+  if (manifest.i18n !== undefined) {
+    const i18n = validateI18n(manifest.i18n, manifest, 'manifest.i18n');
+    for (const error of i18n.errors) report.errors.push(error);
+    for (const warning of i18n.warnings) report.warnings.push(warning);
   }
   return true;
 }

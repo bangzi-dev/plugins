@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { iconPathProblem } = require('@bangzi-dev/devkit/validate');
+const { validateI18n, i18nEqual } = require('@bangzi-dev/devkit/i18n');
 
 const ROOT = path.resolve(__dirname, '..');
 const REQUIRED_FIELDS = [
@@ -81,6 +82,14 @@ function checkRegistry() {
       }
     }
 
+    // The index carries the table so the market page can localize without fetching a
+    // package. Only its shape is checked here; an official entry's contents are
+    // compared against the manifest below, which is where configSchema lives.
+    if (entry.i18n !== undefined) {
+      const checked = validateI18n(entry.i18n, entry, 'registry.json: entry "' + entry.id + '" i18n');
+      for (const error of checked.errors) errors.push(error);
+    }
+
     if (entry.source !== 'official') continue;
 
     const dir = path.join(ROOT, 'packages', entry.id);
@@ -106,6 +115,18 @@ function checkRegistry() {
       errors.push(
         'registry.json: "' + entry.id + '" hostApiVersion ' + entry.hostApiVersion + ' != manifest ' + manifest.hostApiVersion
       );
+    }
+    // Two copies of one table is the drift that shows a different name on the market
+    // page than on the card of the plugin it just installed. The English fields are
+    // compared for the same reason: they are what the table falls back on.
+    if (manifest.name !== entry.name) {
+      errors.push('registry.json: "' + entry.id + '" name ' + entry.name + ' != manifest ' + manifest.name);
+    }
+    if (manifest.description !== entry.description) {
+      errors.push('registry.json: "' + entry.id + '" description differs from packages/' + entry.id + '/manifest.json');
+    }
+    if (!i18nEqual(manifest.i18n, entry.i18n)) {
+      errors.push('registry.json: "' + entry.id + '" i18n differs from packages/' + entry.id + '/manifest.json');
     }
   }
 

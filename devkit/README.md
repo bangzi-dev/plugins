@@ -16,6 +16,7 @@ Plugin development kit for Bangzi.
 | `host.d.ts` | TypeScript declarations for `host.*`, the notifier/check entry contracts and the event object |
 | `mock-host.js` | Node-compatible mock of `host.*`: in-memory config/KV, recording HTTP layer with scripted responses, real crypto, fake TCP/UDP servers |
 | `validate.js` | CLI that validates a plugin directory before you publish it |
+| `i18n.js` | the optional `manifest.i18n` table: locale lookup, the fallback rules, and the checks `validate.js` and `check-registry.js` share |
 | `fake-servers.js` | In-process protocol doubles for check plugins: PostgreSQL, MySQL, MongoDB and Redis servers plus the server half of SCRAM-SHA-256 |
 | `../runtime/index.ts` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
 | `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` |
@@ -203,7 +204,7 @@ It checks:
 
 - manifest field rules (`id`, `name`, `version`, `hostApiVersion`, `kind`,
   `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`,
-  `icon`)
+  `icon`, `i18n`)
 - `hostApiVersion` accepts host API `1.1.0`
 - `package.json` version equals manifest version, official scope naming
 - zero runtime dependencies
@@ -219,5 +220,16 @@ It checks:
 - `permissions.network` covers every host the entry file references; a request
   host built at runtime needs either a wildcard entry or an explicit host
   allowlist array in the entry file
+- the optional `i18n` table: locale tags, the fields a console can localize, an `en`
+  key rejected as a fork of the root fields, and a `config` block that only names
+  properties still present in `configSchema`
 
 Exit code is `1` when any package has an error.
+
+### Localized text
+
+`i18n.js` is the contract's only executable statement of how a table is read, and
+`localize(document, locale)` is what a console implements: per field, the most
+specific tag that exists, dropping one subtag at a time (`zh-TW` then `zh` then the
+English root fields), and never a sibling region. The host picks the language from
+its own setting, so a plugin never asks which one it is rendering.

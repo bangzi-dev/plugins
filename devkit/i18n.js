@@ -1,0 +1,288 @@
+'use strict';
+
+// Reference semantics for a plugin's optional `i18n` table.
+//
+// The table lets a plugin carry a title, a description and config-form labels per
+// language. Two rules shape it, and they come from what a plugin author can
+// actually maintain: every field is optional, because a translation nobody reviews
+// is worse than the English it replaced; and the English lives in the root fields
+// rather than in an `en` key, so there is exactly one source of truth per string.
+//
+// Resolution is a browser concern — the console holds the language setting and the
+// host holds none — so this file is the contract's only executable statement of it,
+// shared by the validator, the tests and whoever implements the host side.
+
+const MAX_LOCALES = 16;
+// A card has one line for a name and two for a description. Past this the text is
+// either a paragraph that belongs in the README or a paste of the wrong field.
+const MAX_TEXT_LENGTH = 400;
+// language[-Script][-REGION]: `zh`, `zh-TW`, `zh-Hans-CN`. No variants beyond the
+// region subtag, which would name a dialect no console offers a switch for.
+const LOCALE_TAG = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/;
+const I18N_FIELDS = ['name', 'description', 'config'];
+const CONFIG_I18N_FIELDS = ['title', 'description'];
+// CJK, kana and hangul: the scripts the console is likeliest to switch between, and
+// the ones that end up pasted into a name out of convenience.
+function hasEasternScript(text) {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0x3040 && c <= 0x30ff) return true;
+    if (c >= 0x3400 && c <= 0x9fff) return true;
+    if (c >= 0xac00 && c <= 0xd7af) return true;
+    if (c >= 0xf900 && c <= 0xfaff) return true;
+  }
+  return false;
+}
+
+function primarySubtag(tag) {
+  return String(tag).split('-')[0].toLowerCase();
+}
+
+function localeTagProblem(tag) {
+  if (typeof tag !== 'string' || tag === '') return 'must be a non-empty locale tag';
+  if (!LOCALE_TAG.test(tag)) {
+    return '"' + tag + '" is not a locale tag such as zh, zh-TW or zh-Hans-CN';
+  }
+  // The root fields are the English text; a second copy under `en` is a fork that
+  // drifts the moment one of the two is edited.
+  if (primarySubtag(tag) === 'en') return '"' + tag + '" duplicates the root fields, which are the English text';
+  return null;
+}
+
+// `zh-TW` reads `zh-TW`, then `zh`, then the root fields. Dropping one subtag at a
+// time from the right is what keeps a region-mismatched sibling (`zh-CN` for a
+// `zh-TW` reader) out of the chain: serving Simplified text to a Traditional
+// interface is a visible wrong answer, while English is an honest one.
+function localeChain(locale) {
+  const parts = String(locale).split('-');
+  const chain = [];
+  while (parts.length > 0) {
+    chain.push(parts.join('-'));
+    parts.pop();
+  }
+  return chain;
+}
+
+function localizedString(block, field) {
+  return typeof block[field] === 'string' && block[field] !== '' ? block[field] : null;
+}
+
+// Per field, not per block: a table that carries only a name still gets it, and the
+// description falls back on its own. A whole-locale fallback would throw away the
+// one translation that exists.
+function pickLocalized(i18n, locale) {
+  const out = { name: null, description: null, config: {} };
+  if (!i18n || typeof i18n !== 'object') return out;
+  const chain = localeChain(locale);
+  for (const field of ['name', 'description']) {
+    for (const tag of chain) {
+      const block = i18n[tag];
+      if (!block || typeof block !== 'object') continue;
+      const value = localizedString(block, field);
+      if (value !== null) {
+        out[field] = value;
+        break;
+      }
+    }
+  }
+  for (const tag of chain) {
+    const config = i18n[tag] && i18n[tag].config;
+    if (!config || typeof config !== 'object') continue;
+    for (const property in config) {
+      const fields = config[property];
+      if (!fields || typeof fields !== 'object') continue;
+      out.config[property] = out.config[property] || {};
+      for (const field of CONFIG_I18N_FIELDS) {
+        if (out.config[property][field] == null) {
+          const value = localizedString(fields, field);
+          if (value !== null) out.config[property][field] = value;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// The overlay a console renders: the document's own fields with every localized
+// string swapped in. Returns the document untouched when nothing applies, so a
+// caller never has to special-case an absent or irrelevant table.
+function localize(document, locale) {
+  const picked = pickLocalized(document.i18n, locale);
+  if (picked.name === null && picked.description === null && Object.keys(picked.config).length === 0) {
+    return document;
+  }
+  const out = Object.assign({}, document);
+  if (picked.name !== null) out.name = picked.name;
+  if (picked.description !== null) out.description = picked.description;
+  const properties = out.configSchema && out.configSchema.properties;
+  if (properties) {
+    const schema = Object.assign({}, out.configSchema);
+    const merged = {};
+    for (const name in properties) {
+      const overlay = picked.config[name] || {};
+      merged[name] = Object.assign({}, properties[name]);
+      for (const field of CONFIG_I18N_FIELDS) {
+        if (overlay[field] != null) merged[name][field] = overlay[field];
+      }
+    }
+    schema.properties = merged;
+    out.configSchema = schema;
+  }
+  return out;
+}
+
+// Structural rules, reported the way validate.js reports them. `document` is
+// whatever carries the English root fields: a manifest.json for a package, a
+// registry.json entry for a community plugin.
+function validateI18n(i18n, document, label) {
+  const report = { errors: [], warnings: [] };
+  const name = label || 'i18n';
+  if (i18n === undefined || i18n === null) return report;
+  if (typeof i18n !== 'object' || Array.isArray(i18n)) {
+    report.errors.push(name + ' must be an object keyed by locale tag');
+    return report;
+  }
+
+  const locales = Object.keys(i18n);
+  if (locales.length === 0) {
+    report.errors.push(name + ' is empty: omit the field until there is a locale to declare');
+  }
+  // A name holding two languages in one string is the workaround this table replaces:
+  // the console cannot choose which half of it to show.
+  for (const field of ['name', 'description']) {
+    if (document && typeof document[field] === 'string' && hasEasternScript(document[field])) {
+      report.warnings.push(name + ' cannot help a reader while the English ' + field + ' carries translated text: move it into <locale>.' + field);
+    }
+  }
+  if (locales.length > MAX_LOCALES) {
+    report.errors.push(name + ' must not list more than ' + MAX_LOCALES + ' locales (got ' + locales.length + ')');
+  }
+  const properties = document && document.configSchema && document.configSchema.properties;
+  for (const locale of locales) {
+    const problem = localeTagProblem(locale);
+    if (problem) report.errors.push(name + ' ' + problem);
+
+    const block = i18n[locale];
+    if (!block || typeof block !== 'object' || Array.isArray(block)) {
+      report.errors.push(name + '.' + locale + ' must be an object');
+      continue;
+    }
+    for (const field of Object.keys(block)) {
+      if (I18N_FIELDS.indexOf(field) < 0) {
+        report.errors.push(name + '.' + locale + ' must only contain ' + I18N_FIELDS.join(', ') + ' (got "' + field + '")');
+      }
+    }
+    if (Object.keys(block).length === 0) {
+      report.errors.push(name + '.' + locale + ' is empty: a locale has to translate at least one field');
+    }
+    if (block.config !== undefined && document && document.kind === 'theme') {
+      report.errors.push(name + '.' + locale + '.config is not allowed for a theme, which has no configSchema');
+    }
+
+    for (const field of ['name', 'description']) {
+      if (block[field] === undefined) continue;
+      if (typeof block[field] !== 'string' || block[field] === '') {
+        report.errors.push(name + '.' + locale + '.' + field + ' must be a non-empty string');
+        continue;
+      }
+      if (block[field].length > MAX_TEXT_LENGTH) {
+        report.warnings.push(
+          name + '.' + locale + '.' + field + ' is ' + block[field].length + ' characters; the console shows it in one or two lines'
+        );
+      }
+      if (document && block[field] === document[field]) {
+        report.warnings.push(name + '.' + locale + '.' + field + ' is identical to the English root field');
+      }
+    }
+
+    if (block.config === undefined) continue;
+    if (typeof block.config !== 'object' || Array.isArray(block.config)) {
+      report.errors.push(name + '.' + locale + '.config must be an object keyed by configSchema property');
+      continue;
+    }
+    for (const property of Object.keys(block.config)) {
+      // A renamed config field otherwise drops its translation in silence, which is
+      // the one failure mode of this table an author cannot see in the UI.
+      if (properties && !Object.prototype.hasOwnProperty.call(properties, property)) {
+        report.errors.push(name + '.' + locale + '.config.' + property + ' is not a property of configSchema');
+      }
+      const fields = block.config[property];
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+        report.errors.push(name + '.' + locale + '.config.' + property + ' must be an object');
+        continue;
+      }
+      for (const key of Object.keys(fields)) {
+        if (CONFIG_I18N_FIELDS.indexOf(key) < 0) {
+          report.errors.push(
+            name + '.' + locale + '.config.' + property + ' must only contain ' + CONFIG_I18N_FIELDS.join(', ') + ' (got "' + key + '")'
+          );
+        }
+      }
+      for (const key of CONFIG_I18N_FIELDS) {
+        if (fields[key] === undefined) continue;
+        if (typeof fields[key] !== 'string' || fields[key] === '') {
+          report.errors.push(name + '.' + locale + '.config.' + property + '.' + key + ' must be a non-empty string');
+          continue;
+        }
+        if (fields[key].length > MAX_TEXT_LENGTH) {
+          report.warnings.push(name + '.' + locale + '.config.' + property + '.' + key + ' is longer than ' + MAX_TEXT_LENGTH + ' characters');
+        }
+        const english = properties && properties[property] && properties[property][key];
+        if (english === fields[key]) {
+          report.warnings.push(name + '.' + locale + '.config.' + property + '.' + key + ' is identical to the English schema');
+        }
+      }
+      if (Object.keys(fields).length === 0) {
+        report.errors.push(name + '.' + locale + '.config.' + property + ' is empty');
+      }
+    }
+  }
+  return report;
+}
+
+// The registry and the package have to agree: the market page and the installed
+// plugin card read different copies of the same table, and a reader that sees two
+// names for one plugin has no way to tell which is stale.
+function i18nEqual(a, b) {
+  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
+function normalize(table) {
+  if (!table || typeof table !== 'object') return null;
+  const out = {};
+  for (const locale of Object.keys(table).sort()) {
+    const block = table[locale] || {};
+    const entry = {};
+    for (const field of ['description', 'name']) {
+      if (block[field] !== undefined) entry[field] = block[field];
+    }
+    if (block.config !== undefined) {
+      const config = {};
+      for (const property of Object.keys(block.config).sort()) {
+        const fields = block.config[property] || {};
+        const value = {};
+        for (const key of ['description', 'title']) {
+          if (fields[key] !== undefined) value[key] = fields[key];
+        }
+        config[property] = value;
+      }
+      entry.config = config;
+    }
+    out[locale] = entry;
+  }
+  return out;
+}
+
+module.exports = {
+  MAX_LOCALES,
+  MAX_TEXT_LENGTH,
+  I18N_FIELDS,
+  CONFIG_I18N_FIELDS,
+  hasEasternScript,
+  localeTagProblem,
+  localeChain,
+  pickLocalized,
+  localize,
+  validateI18n,
+  i18nEqual,
+};

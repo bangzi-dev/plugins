@@ -1,10 +1,16 @@
 {
   "id": "theme-paper",
   "name": "Paper Theme",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "hostApiVersion": "^1.0.0",
   "kind": "theme",
   "description": "A light editorial status page theme: warm paper background, serif headings and soft rules",
+  "i18n": {
+    "zh": {
+      "name": "纸张主题",
+      "description": "浅色编辑风格的状态页主题：暖色纸面背景、衬线标题与细分割线"
+    }
+  },
   "author": "bangzi-dev",
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper"
 }

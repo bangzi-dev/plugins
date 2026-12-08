@@ -1,10 +1,30 @@
 {
   "id": "telegram",
   "name": "Telegram Bot",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to a Telegram chat through the Bot API",
+  "i18n": {
+    "zh": {
+      "name": "Telegram 机器人",
+      "description": "通过 Bot API 把可用性告警推送到 Telegram 会话",
+      "config": {
+        "botToken": {
+          "title": "机器人 Token",
+          "description": "@BotFather 颁发的 Token，例如 123456:ABC-DEF..."
+        },
+        "chatId": {
+          "title": "会话 ID",
+          "description": "数字会话 ID，或 @channelusername；监控项可以按渠道覆盖它"
+        },
+        "parseMode": {
+          "title": "解析模式",
+          "description": "Telegram 应用的排版方式；none 表示纯文本"
+        }
+      }
+    }
+  },
   "author": "bangzi-dev",
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
   "entry": "index.js",

@@ -1,10 +1,16 @@
 {
   "id": "check-mongodb",
   "name": "MongoDB Check",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "hostApiVersion": "^1.1.0",
   "kind": "check",
   "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
+  "i18n": {
+    "zh": {
+      "name": "MongoDB 检查",
+      "description": "以 OP_MSG 检查 MongoDB：hello 握手、可选 SCRAM-SHA-256 认证与 ping 命令"
+    }
+  },
   "author": "bangzi-dev",
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
   "entry": "index.js",

@@ -1,10 +1,16 @@
 {
   "id": "theme-terminal",
   "name": "Terminal Theme",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "hostApiVersion": "^1.0.0",
   "kind": "theme",
   "description": "A green-on-black terminal look for the public status page, with a matching template override",
+  "i18n": {
+    "zh": {
+      "name": "终端主题",
+      "description": "面向公开状态页的黑底绿字终端风格，并附带配套的状态页模板"
+    }
+  },
   "author": "bangzi-dev",
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal"
 }

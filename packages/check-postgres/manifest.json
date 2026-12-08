@@ -1,10 +1,16 @@
 {
   "id": "check-postgres",
   "name": "PostgreSQL Check",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "hostApiVersion": "^1.1.0",
   "kind": "check",
   "description": "Check a PostgreSQL server over the native protocol: startup, cleartext/MD5/SCRAM-SHA-256 authentication, simple query and optional assertion",
+  "i18n": {
+    "zh": {
+      "name": "PostgreSQL 检查",
+      "description": "以原生协议检查 PostgreSQL：启动连接、cleartext/MD5/SCRAM-SHA-256 认证、简单查询与可选断言"
+    }
+  },
   "author": "bangzi-dev",
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres",
   "entry": "index.js",

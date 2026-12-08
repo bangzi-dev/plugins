@@ -18,6 +18,7 @@
     "host.d.ts",
     "mock-host.js",
     "fake-servers.js",
+    "i18n.js",
     "validate.js",
     "README.md"
   ]

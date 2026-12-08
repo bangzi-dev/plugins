@@ -81,6 +81,36 @@ a `require()` of the shared runtime.
 Check plugins export `check(ctx)` and return `{ok, latencyMs, message}`; themes
 ship assets only (no JS, no entry, no permissions).
 
+A plugin's text is localizable, optionally and in part. `name`, `description` and
+every `configSchema` property's `title`/`description` are the English defaults, and
+an `i18n` table adds whichever languages its author is willing to keep current:
+
+```json
+"i18n": {
+  "zh": {
+    "name": "钉钉群机器人",
+    "description": "把可用性告警推送到钉钉群机器人，支持加签和自定义关键词",
+    "config": { "accessToken": { "title": "访问令牌" } }
+  }
+}
+```
+
+Keys are locale tags (`zh`, `zh-TW`, `zh-Hans-CN`). There is no `en` key: the root
+fields already are the English text, and a second copy of a string is a fork that
+drifts. Every field is optional and falls back on its own, so shipping one
+translated name is a complete answer rather than a half-finished one. A reader
+takes the most specific tag that exists, dropping one subtag at a time — `zh-TW`
+reads `zh-TW`, then `zh`, then English, and never `zh-CN`, because Simplified text
+in front of a Traditional interface is a worse wrong answer than English is. A
+theme may localize its name and description and has no config form to localize.
+
+Picking the language is the console's job, not the plugin's: an entry file behaves
+identically in every language, which is why `hostApiVersion` says nothing about
+this table — a label is not a capability. `registry.json` carries the same table
+per entry, and `bun run check:registry` fails when the two copies disagree; a
+plugin that answers to one name on the market page and another on its own card is
+the failure that rule exists to keep out.
+
 **A failure the operator reads is text this repository wrote.** A host call that
 cannot complete throws a goja `GoError`, and an uncaught one is stored with the
 worker's own frame — `GoError: host: POST <url>: … at github.com/…worker…(native)`
@@ -149,7 +179,9 @@ this repository only stores a pointer to them.
 A `source: "community"` entry may add `"icon": "packages/my-plugin/logo.svg"`,
 but the image itself has to be committed to this repository: the console only
 loads a market icon from the origin that served `registry.json`, so a link to
-your own repository would be refused.
+your own repository would be refused. It may also add `"i18n"` with the same shape
+as the manifest's, which is what the marketplace page localizes; the installed
+plugin is localized from `manifest.json` in your package.
 
 To contribute an **official** plugin, add a package under `packages/`, register
 it in `registry.json` with `source: "official"`, and make sure `bun run build`,
