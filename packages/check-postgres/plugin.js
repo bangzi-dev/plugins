@@ -10,6 +10,9 @@ const rt = require('@bangzi-dev/plugin-runtime');
 
 const DEFAULT_PORT = 5432;
 const PROTOCOL_VERSION = 196608; // 3.0
+// The SSLRequest carries this code where the protocol version goes, and it is the
+// one frontend message with no type byte.
+const SSL_REQUEST_CODE = 80877103;
 
 // AuthenticationOk is followed by one ParameterStatus per runtime setting the
 // server reports — a dozen or more on a default PostgreSQL 17 — then the key
@@ -18,8 +21,8 @@ const PROTOCOL_VERSION = 196608; // 3.0
 const MAX_AUTH_MESSAGES = 128;
 
 // The wire integers are big-endian, unlike the MySQL and MongoDB protocols.
-function readUint16LE(bytes, offset) {
-  return bytes[offset] | (bytes[offset + 1] << 8);
+function readUint16BE(bytes, offset) {
+  return (bytes[offset] << 8) | bytes[offset + 1];
 }
 
 function sendMessage(conn, type, payload) {
@@ -46,6 +49,53 @@ function sendStartup(conn, user, database) {
   rt.pushUint32BE(out, PROTOCOL_VERSION);
   for (let i = 0; i < params.length; i++) out.push(params[i]);
   conn.write(rt.base64Encode(out));
+}
+
+// TLS is negotiated before the startup packet, and the server answers with a bare
+// byte rather than a message: 'S' to switch, 'N' to refuse. Both sides then speak
+// the record layer, and every later message is a normal one.
+function negotiateTls(conn, config, target) {
+  const mode = config.sslMode || 'off';
+  if (mode === 'off') return null;
+  if (typeof conn.startTls !== 'function') {
+    throw new Error(
+      'check-postgres: sslMode "' +
+        mode +
+        '" needs a TLS upgrade on an open connection, which this bangzi does not provide — upgrade to bangzi 1.2 or later, or set sslMode to "off"'
+    );
+  }
+
+  const request = [];
+  rt.pushUint32BE(request, 8);
+  rt.pushUint32BE(request, SSL_REQUEST_CODE);
+  conn.write(rt.base64Encode(request));
+
+  // Read it off the connection rather than through createReader: the reader
+  // expects a 5-byte message header, and eating this one byte as a type would
+  // then misread the four bytes of the real first message as its length.
+  const answer = conn.read(1);
+  if (answer === null || answer === undefined) throw new Error('connection closed while negotiating TLS');
+  if (rt.base64Decode(answer)[0] !== 0x53) {
+    throw new Error(
+      'PostgreSQL server refused TLS, and sslMode "' +
+        mode +
+        '" does not allow falling back to plaintext — enable server-side TLS or set sslMode to "off"'
+    );
+  }
+
+  const options = {};
+  if (mode === 'require') {
+    // Encrypts without authenticating the peer, like MySQL's ssl-mode=REQUIRED.
+    // A stock server has a self-signed certificate with no way to distribute its
+    // CA, so this is the mode that works; the handshake reports verified: false.
+    options.skipVerify = true;
+  } else {
+    if (config.sslRootCert) options.rootPem = rt.normalizePem(config.sslRootCert);
+    options.serverName = String(config.sslServerName || target.host);
+  }
+  const info = conn.startTls(options);
+  if (!info || !info.version) throw new Error('check-postgres: TLS upgrade reported no negotiated version');
+  return info;
 }
 
 function readMessage(reader) {
@@ -166,7 +216,7 @@ function authenticate(conn, reader, config) {
 }
 
 function parseRowDescription(body) {
-  const count = readUint16LE(body, 0);
+  const count = readUint16BE(body, 0);
   const names = [];
   let offset = 2;
   for (let i = 0; i < count; i++) {
@@ -179,7 +229,7 @@ function parseRowDescription(body) {
 }
 
 function parseDataRow(body) {
-  const count = readUint16LE(body, 0);
+  const count = readUint16BE(body, 0);
   const row = [];
   let offset = 2;
   for (let i = 0; i < count; i++) {
@@ -240,19 +290,23 @@ function check(ctx) {
   if (!config.username) throw new Error('check-postgres: username is required');
   if (mode === 'assert' && !config.query) throw new Error('check-postgres: query is required in assert mode');
 
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
+  // Always plain at dial: PostgreSQL asks for TLS itself, as its first message,
+  // so the host cannot have wrapped the socket before this plugin wrote it.
+  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
+    const tls = negotiateTls(conn, config, target);
     const reader = rt.createReader(conn);
     authenticate(conn, reader, config);
 
     const sql = mode === 'assert' ? String(config.query) : 'SELECT 1';
     const result = runQuery(conn, reader, sql, maxRows);
+    const overTls = tls ? ' over ' + tls.version + (tls.verified ? '' : ' (certificate not verified)') : '';
 
     if (mode === 'liveness') {
       return {
         ok: true,
         latencyMs: host.util.now() - started,
-        message: 'authenticated to ' + (config.database ? String(config.database) : 'postgres') + ' and ran SELECT 1',
+        message: 'authenticated to ' + (config.database ? String(config.database) : 'postgres') + ' and ran SELECT 1' + overTls,
       };
     }
 

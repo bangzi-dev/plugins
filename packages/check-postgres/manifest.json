@@ -1,7 +1,7 @@
 {
   "id": "check-postgres",
   "name": "PostgreSQL Check",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "hostApiVersion": "^1.1.0",
   "kind": "check",
   "description": "Check a PostgreSQL server over the native protocol: startup, cleartext/MD5/SCRAM-SHA-256 authentication, simple query and optional assertion",
@@ -31,11 +31,22 @@
         "default": "postgres",
         "description": "Database to connect to"
       },
-      "tls": {
-        "type": "boolean",
-        "title": "Use TLS",
-        "default": false,
-        "description": "Let the host terminate TLS; the plugin still speaks the plain protocol"
+      "sslMode": {
+        "type": "string",
+        "title": "TLS",
+        "enum": ["off", "require", "verify-ca", "verify-full"],
+        "default": "off",
+        "description": "off connects plaintext; require encrypts without checking the certificate (what a self-signed server allows); verify-* authenticate it, which wants sslRootCert for a private CA. There is no libpq-style \"prefer\": a server that refuses TLS fails the check. Needs bangzi 1.2"
+      },
+      "sslRootCert": {
+        "type": "string",
+        "title": "TLS CA certificate",
+        "description": "PEM bundle the server certificate must build to; replaces the system trust store so a private CA works. Used by verify-ca and verify-full. A single-line field cannot hold the line breaks, so write them as \\n if pasting fails"
+      },
+      "sslServerName": {
+        "type": "string",
+        "title": "TLS server name",
+        "description": "The identity the certificate is checked against; defaults to the monitor target host, so set it when you dial an address while the server presents a name"
       },
       "mode": {
         "type": "string",

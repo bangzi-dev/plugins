@@ -39,7 +39,9 @@ Results must stay bounded: the check **fails** if the query returns more than
 | Username | yes | Read-only monitoring role |
 | Password | no | Required unless the server uses `trust` |
 | Database | no | Defaults to `postgres` |
-| Use TLS | no | The host terminates TLS; the plugin sees a plaintext stream |
+| TLS | no | `off` (default), `require`, `verify-ca`, `verify-full`. Negotiated in band: the plugin sends PostgreSQL's SSLRequest, the server answers one byte, and the host then wraps that socket. Unlike libpq there is no `prefer` — with TLS asked for, a refusal fails the check |
+| TLS CA certificate | for `verify-*` | PEM the server certificate must build to; replaces the system trust store, so a private CA needs no install on the monitoring host. If the one-line field eats your line breaks, write them as `\n` |
+| TLS server name | no | The identity the certificate is checked against; defaults to the target host |
 | Mode | no | `liveness` or `assert` |
 | Assertion query | in `assert` mode | Bounded SQL |
 | Expected column | no | Column name or zero-based index, default `0` |
