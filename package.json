@@ -16,6 +16,7 @@
   "scripts": {
     "build": "bun run scripts/build.js",
     "validate": "bunx bangzi-plugin-validate --all",
+    "check:types": "bun check",
     "check:registry": "bun run scripts/check-registry.js",
     "check:pack": "bun run scripts/check-pack.js",
     "test": "bun test"

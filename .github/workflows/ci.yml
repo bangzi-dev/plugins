@@ -21,6 +21,11 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # Reads the sources, so it goes first: a typo against the host contract should
+      # fail before the build spends time generating an entry for it.
+      - name: Type-check the plugin sources
+        run: bun run check:types
+
       # The generated index.js is what validate, the tests and the pack audit read.
       - name: Build plugin bundles
         run: bun run build

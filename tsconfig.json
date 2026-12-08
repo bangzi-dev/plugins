@@ -1,0 +1,27 @@
+{
+  // Scoped to the sandbox sources on purpose. `tests/`, `scripts/` and `devkit/`
+  // are real Node programs that want @types/node, while a plugin must not see
+  // Node or DOM globals at all — one root tsconfig cannot serve both, and the
+  // whole-repo version reports a wall of TS2591 for `Buffer` and `process`.
+  "compilerOptions": {
+    // On, because every source is annotated: the runtime's helpers carry real
+    // signatures and each package declares its config and payload shapes. It was
+    // off while the sources were JavaScript with `@type` hints, where opening it
+    // turned 118 of 126 findings into `implicit any` noise. Now a parameter that
+    // no caller ever types is an error worth fixing at the source.
+    "noImplicitAny": true,
+    "target": "es2020",
+    // The entry the host loads is CommonJS, and so is every source here. Without
+    // this, `module` defaults to ESNext and TypeScript refuses `export =` — the
+    // one form that types a `require()` of the shared runtime.
+    "module": "commonjs",
+    // goja implements ES5 plus a few later builtins, and there is no DOM and no
+    // Node. This line is what makes `fetch`, `setTimeout`, `TextEncoder` and
+    // `document` type errors here the way they are runtime errors in the sandbox.
+    "lib": ["es2020"]
+  },
+  // `include` narrows the program, and an ambient declaration file only counts
+  // once it is in it: without this, `host` itself is unresolved in every source.
+  "files": ["devkit/host.d.ts"],
+  "include": ["runtime/index.ts", "packages/*/plugin.ts"]
+}

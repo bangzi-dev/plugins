@@ -3,11 +3,13 @@
 // The real runtime is goja, not Node: there is no event loop, no module loader
 // and no Node built-ins. Everything a plugin can touch is the `host` object
 // declared here, and the host enforces the manifest permissions behind every
-// call. These declarations exist so editors and `tsc --checkJs` can catch
-// typos before a plugin is loaded into the host.
+// call. These declarations exist so a typo against that contract is a build
+// error rather than a worker crash.
 //
 // This file is an ambient script (no top-level import/export) so that `host`
-// and the entry contracts are global in a plugin's `index.js`.
+// and the entry contracts are global in a plugin's `index.js`. The repository
+// gate is `bun run check:types`, which reads the plugin sources against these
+// declarations with no DOM and no Node types in scope.
 
 /** Encoding accepted by the digest and MAC helpers. */
 type HostEncoding = 'base64' | 'hex';
