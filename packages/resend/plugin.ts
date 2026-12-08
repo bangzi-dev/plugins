@@ -1,15 +1,16 @@
-// Email notifier over an HTTP mail API.
+// Email notifier built on the Resend API.
 //
 // This plugin does NOT speak SMTP. The sandbox has no raw sockets and no TLS
 // upgrade, so an SMTP session (STARTTLS in particular) is out of reach; a
-// hosted HTTPS mail API is the only way to deliver mail from here. The default
-// endpoint is Resend, and the request body is the Resend shape.
+// hosted HTTPS mail API is the only way to deliver mail from here. The request
+// body and the endpoint are Resend's, which is why the plugin carries that
+// name rather than the generic one it shipped with.
 
 const DEFAULT_ENDPOINT = 'https://api.resend.com/emails';
 const ALLOWED_HOSTS = ['api.resend.com'];
 
 // Mirrors manifest.configSchema, which the host validates before a call reaches here.
-interface EmailConfig {
+interface ResendConfig {
   apiKey: string;
   from: string;
   // The schema asks for a string and the console can only type one, but a list
@@ -20,11 +21,11 @@ interface EmailConfig {
   subject: string;
 }
 
-function readConfig(config: Record<string, unknown>): EmailConfig {
+function readConfig(config: Record<string, unknown>): ResendConfig {
   if (!config || typeof config.apiKey !== 'string' || !config.apiKey) {
-    throw new Error('email: apiKey is required');
+    throw new Error('resend: apiKey is required');
   }
-  if (!config.from) throw new Error('email: from is required');
+  if (!config.from) throw new Error('resend: from is required');
   return {
     apiKey: config.apiKey,
     from: String(config.from),
@@ -34,14 +35,14 @@ function readConfig(config: Record<string, unknown>): EmailConfig {
   };
 }
 
-function resolveEndpoint(config: EmailConfig): string {
+function resolveEndpoint(config: ResendConfig): string {
   const raw = config.endpoint || DEFAULT_ENDPOINT;
   const match = /^https:\/\/([^/?#:]+)/.exec(raw);
-  if (!match) throw new Error('email: endpoint must be an https:// URL, got "' + raw + '"');
+  if (!match) throw new Error('resend: endpoint must be an https:// URL, got "' + raw + '"');
 
   const hostname = match[1].toLowerCase();
   if (ALLOWED_HOSTS.indexOf(hostname) < 0) {
-    throw new Error('email: host "' + hostname + '" is outside the plugin network permissions (allowed: ' + ALLOWED_HOSTS.join(', ') + ')');
+    throw new Error('resend: host "' + hostname + '" is outside the plugin network permissions (allowed: ' + ALLOWED_HOSTS.join(', ') + ')');
   }
   return raw;
 }
@@ -57,7 +58,7 @@ function parseRecipients(value: string | string[]): string[] {
   return out;
 }
 
-function buildSubject(event: BangziEvent, config: EmailConfig): string {
+function buildSubject(event: BangziEvent, config: ResendConfig): string {
   if (config.subject) return config.subject;
   const monitor: BangziMonitor = event.monitor || {};
   if (event.type === 'test') return 'Bangzi test notification';
@@ -96,9 +97,9 @@ function hostErrorReason(cause: unknown): string {
   return at === -1 ? message : message.slice(at + 3);
 }
 
-function send(event: BangziEvent, config: EmailConfig): { ok: boolean } {
+function send(event: BangziEvent, config: ResendConfig): { ok: boolean } {
   const recipients = parseRecipients(config.to);
-  if (recipients.length === 0) throw new Error('email: at least one recipient is required');
+  if (recipients.length === 0) throw new Error('resend: at least one recipient is required');
 
   const body = {
     from: String(config.from),
@@ -119,11 +120,11 @@ function send(event: BangziEvent, config: EmailConfig): { ok: boolean } {
       timeoutMs: 8000,
     });
   } catch (cause) {
-    throw new Error('email: could not reach ' + url + ': ' + hostErrorReason(cause));
+    throw new Error('resend: could not reach ' + url + ': ' + hostErrorReason(cause));
   }
 
   if (response.status < 200 || response.status > 299) {
-    throw new Error('email: mail API returned HTTP ' + response.status + ': ' + response.body);
+    throw new Error('resend: mail API returned HTTP ' + response.status + ': ' + response.body);
   }
   return { ok: true };
 }

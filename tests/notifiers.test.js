@@ -230,9 +230,9 @@ describe('telegram', () => {
   });
 });
 
-describe('email', () => {
+describe('resend', () => {
   test('posts a Resend-shaped body with a bearer token', () => {
-    const { host, plugin } = setup('email', { http: { responses: [{ status: 200, body: '{"id":"abc"}' }] } });
+    const { host, plugin } = setup('resend', { http: { responses: [{ status: 200, body: '{"id":"abc"}' }] } });
     plugin.notify(EVENT, {
       apiKey: 're_123',
       from: 'Bangzi <alerts@example.com>',
@@ -252,14 +252,14 @@ describe('email', () => {
   });
 
   test('an endpoint outside the whitelist is refused', () => {
-    const { plugin } = setup('email', { http: { responses: [{ status: 200, body: '{}' }] } });
+    const { plugin } = setup('resend', { http: { responses: [{ status: 200, body: '{}' }] } });
     expect(() =>
       plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com', endpoint: 'https://api.example.com/emails' })
     ).toThrow(/outside the plugin network permissions/);
   });
 
   test('a non-2xx response throws', () => {
-    const { plugin } = setup('email', {
+    const { plugin } = setup('resend', {
       http: { responses: [{ status: 422, body: '{"message":"from domain not verified"}' }] },
     });
     expect(() => plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com' })).toThrow(

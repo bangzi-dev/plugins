@@ -1,21 +1,22 @@
 {
-  "name": "@bangzi-dev/plugin-email",
-  "version": "1.0.1",
-  "description": "Bangzi notifier plugin that sends alert email through an HTTP mail API",
+  "name": "@bangzi-dev/plugin-resend",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin that sends alert email through the Resend API",
   "license": "Apache-2.0",
   "author": "bangzi-dev",
   "repository": {
     "type": "git",
     "url": "https://github.com/bangzi-dev/plugins.git",
-    "directory": "packages/email"
+    "directory": "packages/resend"
   },
-  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/email",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend",
   "main": "index.js",
   "keywords": [
     "bangzi",
     "uptime",
     "notification",
-    "email"
+    "email",
+    "resend"
   ],
   "publishConfig": {
     "access": "public"

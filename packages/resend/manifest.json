@@ -1,12 +1,12 @@
 {
-  "id": "email",
-  "name": "Email (HTTP mail API)",
-  "version": "1.0.1",
+  "id": "resend",
+  "name": "Resend",
+  "version": "1.0.0",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
-  "description": "Send uptime alerts by email through an HTTP mail API (Resend by default) instead of raw SMTP",
+  "description": "Send uptime alerts by email through the Resend API instead of raw SMTP",
   "author": "bangzi-dev",
-  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/email",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend",
   "entry": "index.js",
   "permissions": {
     "network": ["api.resend.com"]
@@ -35,7 +35,7 @@
         "type": "string",
         "title": "API endpoint",
         "default": "https://api.resend.com/emails",
-        "description": "HTTPS endpoint that accepts a Resend-compatible JSON body"
+        "description": "Resend-compatible endpoint that accepts this body shape; the manifest whitelist still decides which host is reachable"
       },
       "subject": {
         "type": "string",

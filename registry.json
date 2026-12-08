@@ -80,18 +80,6 @@
       "icon": "packages/dingtalk/logo.svg"
     },
     {
-      "id": "email",
-      "name": "Email (HTTP mail API)",
-      "version": "1.0.1",
-      "description": "Send uptime alerts by email through an HTTP mail API (Resend by default) instead of raw SMTP",
-      "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-email",
-      "source": "official",
-      "kind": "notifier",
-      "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/email"
-    },
-    {
       "id": "feishu",
       "name": "Feishu Custom Bot (飞书自定义机器人)",
       "version": "1.0.1",
@@ -102,6 +90,18 @@
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu"
+    },
+    {
+      "id": "resend",
+      "name": "Resend",
+      "version": "1.0.0",
+      "description": "Send uptime alerts by email through the Resend API instead of raw SMTP",
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-resend",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend"
     },
     {
       "id": "serverchan",

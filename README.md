@@ -24,7 +24,7 @@ lightweight self-hosted uptime monitor.
 | `serverchan` | notifier | Server酱 push |
 | `bark` | notifier | Bark iOS push |
 | `telegram` | notifier | Telegram Bot API `sendMessage` |
-| `email` | notifier | Email through an HTTP mail API (Resend by default) |
+| `resend` | notifier | Email through the Resend API |
 | `check-mysql` | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | `check-postgres` | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | `check-redis` | check | Redis: RESP, AUTH, PING, assertion command |
@@ -185,6 +185,6 @@ come from [Simple Icons](https://simpleicons.org/) (CC0), with each brand's
 colour baked into the path, and the DingTalk mark comes from
 [Ant Design Icons](https://ant-design-x.antgroup.com/) (MIT) in DingTalk's
 `#0089FF`. Every mark stays the trademark of its owner and is used here only to
-identify the service a plugin talks to. Five packages — `bark`, `email`,
-`feishu`, `serverchan`, `wecom` — ship no icon because no open-licensed mark for
+identify the service a plugin talks to. Five packages — `bark`, `feishu`,
+`resend`, `serverchan`, `wecom` — ship no icon because no open-licensed mark for
 them was found; the console shows a kind glyph instead.
