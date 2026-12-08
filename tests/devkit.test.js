@@ -394,3 +394,44 @@ describe('devkit mock host', () => {
     expect(host.mock.connections.length).toBe(1);
   });
 });
+
+// The devkit is the one published member the host never unpacks, so the plugin file
+// rules say nothing about what it ships. These are the config half of the promise;
+// `bun run check:pack` reads the tarball npm would actually build.
+describe('workspace packing', () => {
+  const ROOT = path.join(__dirname, '..');
+  const root = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  // A glob is `packages/*`, which the plugin rules already cover.
+  const members = (root.workspaces || []).filter((entry) => !entry.includes('*'));
+
+  function pkgOf(member) {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, member, 'package.json'), 'utf8'));
+  }
+
+  test('the repository root cannot be published', () => {
+    expect(root.private).toBe(true);
+  });
+
+  test('the shared runtime cannot be published', () => {
+    // It is inlined into a check's entry at build time. A published copy would only
+    // offer a dependency the sandbox has no loader for and the validator rejects.
+    expect(pkgOf('runtime').private).toBe(true);
+  });
+
+  test('a published member ships an allowlist it can honour', () => {
+    for (const member of members) {
+      const pkg = pkgOf(member);
+      if (pkg.private) continue;
+      // An absent `files` would publish the whole directory, README and all.
+      expect(Array.isArray(pkg.files)).toBe(true);
+      for (const file of pkg.files) {
+        expect(fs.existsSync(path.join(ROOT, member, file))).toBe(true);
+      }
+      // `bunx bangzi-plugin-validate` is how CI and the docs run the validator, so
+      // the file behind the bin name has to be one of the declared ones.
+      for (const target of Object.values(pkg.bin || {})) {
+        expect(pkg.files.includes(String(target).replace(/^\.\//, ''))).toBe(true);
+      }
+    }
+  });
+});

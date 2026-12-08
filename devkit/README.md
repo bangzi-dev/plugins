@@ -35,7 +35,8 @@ Plugin development kit for Bangzi.
 2. Run `bunx bangzi-plugin-validate packages/<id>` (or `bun run validate` from the
    repo root) — this is the same check CI runs. It reads the **built entry**, so
    build first. Then `bun run check:pack` confirms the tarball carries nothing the
-   host would refuse at install.
+   host would refuse at install; run without a package name it also audits this
+   repository's own published member and the private ones.
 3. Unit-test the built `index.js` against `mock-host.js` with `bun test`; a check
    plugin pairs it with `fake-servers.js`. Tests live beside the package they cover
    (`packages/<id>/check.test.js`), so `bun test <id>` from the repo root runs one

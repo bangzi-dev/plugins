@@ -89,7 +89,7 @@ bun run build           # plugin.ts -> index.js for every code package
 bun run validate        # manifest, files whitelist, zero deps, network coverage
 bun run check:types     # `bun check` over the sandboxed sources, against host.d.ts
 bun run check:registry  # registry.json vs packages on disk
-bun run check:pack      # tarball contents vs the files the host accepts at install
+bun run check:pack      # tarball contents vs what the host accepts, plus devkit and the private members
 bun test                # a package's own tests live in its directory; `bun test <id>` runs one
 ```
 
