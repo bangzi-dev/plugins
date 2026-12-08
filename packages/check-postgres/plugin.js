@@ -20,11 +20,6 @@ const SSL_REQUEST_CODE = 80877103;
 // than the three or four authentication messages themselves.
 const MAX_AUTH_MESSAGES = 128;
 
-// The wire integers are big-endian, unlike the MySQL and MongoDB protocols.
-function readUint16BE(bytes, offset) {
-  return (bytes[offset] << 8) | bytes[offset + 1];
-}
-
 function sendMessage(conn, type, payload) {
   const out = [type.charCodeAt(0)];
   rt.pushUint32BE(out, payload.length + 4);
@@ -57,13 +52,6 @@ function sendStartup(conn, user, database) {
 function negotiateTls(conn, config, target) {
   const mode = config.sslMode || 'off';
   if (mode === 'off') return null;
-  if (typeof conn.startTls !== 'function') {
-    throw new Error(
-      'check-postgres: sslMode "' +
-        mode +
-        '" needs a TLS upgrade on an open connection, which this bangzi does not provide — upgrade to bangzi 1.2 or later, or set sslMode to "off"'
-    );
-  }
 
   const request = [];
   rt.pushUint32BE(request, 8);
@@ -93,9 +81,7 @@ function negotiateTls(conn, config, target) {
     if (config.sslRootCert) options.rootPem = rt.normalizePem(config.sslRootCert);
     options.serverName = String(config.sslServerName || target.host);
   }
-  const info = conn.startTls(options);
-  if (!info || !info.version) throw new Error('check-postgres: TLS upgrade reported no negotiated version');
-  return info;
+  return rt.startTls(conn, options, 'sslMode');
 }
 
 function readMessage(reader) {
@@ -110,17 +96,16 @@ function readMessage(reader) {
 }
 
 function parseError(body) {
+  const cur = rt.createCursor(body);
   let severity = '';
   let code = '';
   let message = '';
-  let offset = 0;
-  while (offset < body.length && body[offset] !== 0) {
-    const field = String.fromCharCode(body[offset]);
-    offset++;
-    let end = offset;
-    while (end < body.length && body[end] !== 0) end++;
-    const value = rt.utf8Decode(body.slice(offset, end));
-    offset = end + 1;
+  // One NUL terminated field per single-byte label, and the list ends in a bare NUL.
+  while (!cur.atEnd()) {
+    const tag = cur.byte();
+    if (tag === 0) break;
+    const field = String.fromCharCode(tag);
+    const value = cur.cstr();
     if (field === 'S') severity = value;
     else if (field === 'C') code = value;
     else if (field === 'M') message = value;
@@ -129,13 +114,10 @@ function parseError(body) {
 }
 
 function parseCStrings(bytes) {
+  const cur = rt.createCursor(bytes);
   const out = [];
-  let offset = 0;
-  while (offset < bytes.length) {
-    let end = offset;
-    while (end < bytes.length && bytes[end] !== 0) end++;
-    const value = rt.utf8Decode(bytes.slice(offset, end));
-    offset = end + 1;
+  while (!cur.atEnd()) {
+    const value = cur.cstr();
     if (value === '') break;
     out.push(value);
   }
@@ -215,32 +197,27 @@ function authenticate(conn, reader, config) {
   throw new Error('PostgreSQL authentication did not converge after ' + MAX_AUTH_MESSAGES + ' messages');
 }
 
+// The wire integers here are big-endian, unlike the MySQL and MongoDB protocols,
+// so the cursor methods that say so are load-bearing.
 function parseRowDescription(body) {
-  const count = readUint16BE(body, 0);
+  const cur = rt.createCursor(body);
   const names = [];
-  let offset = 2;
+  const count = cur.uint16BE();
   for (let i = 0; i < count; i++) {
-    let end = offset;
-    while (end < body.length && body[end] !== 0) end++;
-    names.push(rt.utf8Decode(body.slice(offset, end)));
-    offset = end + 1 + 18; // table oid, column no, type oid, type size, type modifier, format
+    names.push(cur.cstr());
+    cur.skip(18); // table oid, column no, type oid, type size, type modifier, format
   }
   return names;
 }
 
 function parseDataRow(body) {
-  const count = readUint16BE(body, 0);
+  const cur = rt.createCursor(body);
   const row = [];
-  let offset = 2;
+  const count = cur.uint16BE();
   for (let i = 0; i < count; i++) {
-    const length = rt.readInt32BE(body, offset);
-    offset += 4;
-    if (length < 0) {
-      row.push(null);
-      continue;
-    }
-    row.push(rt.utf8Decode(body.slice(offset, offset + length)));
-    offset += length;
+    // A length of -1 is how a NULL arrives: there are no bytes to read for it.
+    const length = cur.int32BE();
+    row.push(length < 0 ? null : cur.text(length));
   }
   return row;
 }
