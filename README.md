@@ -250,7 +250,13 @@ fetched by every installed instance, usually through
 bump advertises a version the registry does not have and the marketplace offers
 an install that cannot resolve. That same distinction explains a market page
 showing an older version than the `manifest.json` you are reading: the page
-reports the published index, not a working tree.
+reports the published index, not a working tree — and because jsDelivr caches the
+`@main` branch-to-commit mapping for up to twelve hours, a finished release can
+trail in the marketplace for that long even though npm has it already. The index
+address is a setting (`indexUrl`, defaulting to the URL above), so an instance can
+be pointed at a pinned commit or at
+`https://raw.githubusercontent.com/bangzi-dev/plugins/main/registry.json` to read
+through that cache.
 
 The repository is never renamed and `main` is protected.
 
