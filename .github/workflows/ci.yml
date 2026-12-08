@@ -14,16 +14,25 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          # Pinned, not `latest`: the entry file is generated, so a bundler upgrade
+          # would silently change what ships. Bump deliberately, with a full run.
+          bun-version: 1.4.5
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      # The generated index.js is what validate, the tests and the pack audit read.
+      - name: Build plugin bundles
+        run: bun run build
 
       - name: Validate every plugin package
         run: bun run validate
 
       - name: Verify registry.json against the packages on disk
         run: bun run check:registry
+
+      - name: Verify the publishable tarballs
+        run: bun run check:pack
 
       - name: Test
         run: bun test

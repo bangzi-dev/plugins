@@ -16,7 +16,9 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          # Pinned, not `latest`: the entry file is generated, so a bundler upgrade
+          # would change what ships without changing any reviewed file.
+          bun-version: 1.4.5
 
       - uses: actions/setup-node@v4
         with:
@@ -47,6 +49,13 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # index.js is generated, so everything after this point has to run on the
+      # artifact rather than on the committed source.
+      - name: Build the plugin bundle
+        env:
+          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
+        run: bun run build "$PLUGIN_ID"
+
       - name: Validate the changed package
         env:
           PLUGIN_ID: ${{ steps.pkg.outputs.id }}
@@ -70,6 +79,13 @@ jobs:
 
       - name: Test
         run: bun test
+
+      # A file the host does not recognise turns the published package into an
+      # install failure, and publishing is not something we can undo quietly.
+      - name: Check the tarball against the host file whitelist
+        env:
+          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
+        run: bun run check:pack "$PLUGIN_ID"
 
       - name: Publish to npm
         working-directory: packages/${{ steps.pkg.outputs.id }}
