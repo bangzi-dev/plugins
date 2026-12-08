@@ -218,9 +218,27 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
    only a fallback, and the job runs on Node 24 because npm 11.5.1 is the first
    release that speaks OIDC while Node 22 still bundles npm 10.
 
-The repository is never renamed and `main` is protected: `registry.json` is
+4. Confirm the version is on npm before believing the release is missing:
+
+   ```bash
+   curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-bark/1.1.0 | jq .version
+   ```
+
+   Read the version document rather than the package's `latest`, which is served
+   from a cache that lags a publish by minutes. The same lag makes a re-attempted
+   run answer `You cannot publish over the previously published versions` — that
+   is the first run having succeeded, not the pipeline breaking.
+
+When releasing several packages at once, push the tags first and merge the
+`registry.json` bump only after every version reads back from npm. The index is
 fetched by every installed instance, usually through
-`https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json`.
+`https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json`, so a merged
+bump advertises a version the registry does not have and the marketplace offers
+an install that cannot resolve. That same distinction explains a market page
+showing an older version than the `manifest.json` you are reading: the page
+reports the published index, not a working tree.
+
+The repository is never renamed and `main` is protected.
 
 ## License
 
