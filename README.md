@@ -224,12 +224,26 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
    curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-bark/1.1.0 | jq .version
    ```
 
-   Read the version document rather than the package's `latest`, which is served
-   from a cache that lags a publish by minutes. The same lag makes a re-attempted
-   run answer `You cannot publish over the previously published versions` — that
-   is the first run having succeeded, not the pipeline breaking.
+   Read the version document rather than the package's `latest`, and expect both
+   to answer 404 or a stale version for a few minutes after a green run — the
+   registry's read side is cached. The run log is not, so when a 404 matters, look
+   for the publish notice there:
 
-When releasing several packages at once, push the tags first and merge the
+   ```bash
+   gh run view <run-id> --log | grep -E "npm notice (name|version)|^\+ @bangzi"
+   ```
+
+   The same lag makes a re-attempted run answer `You cannot publish over the
+   previously published versions` — that is the first run having succeeded, not
+   the pipeline breaking.
+
+Push **one tag per command**: several refs in a single `git push` arrive as one
+push event that matches no tag filter, so no run starts, no job fails, and the
+tags sit on the remote looking released while npm stays empty. A batch already
+pushed that way recovers by deleting and re-pushing each tag, since pushing an
+existing tag is a no-op.
+
+When releasing several packages at once, publish them all and merge the
 `registry.json` bump only after every version reads back from npm. The index is
 fetched by every installed instance, usually through
 `https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json`, so a merged

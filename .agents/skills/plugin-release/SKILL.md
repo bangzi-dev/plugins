@@ -53,11 +53,22 @@ The tag must point at the commit carrying the bumps; the workflow's "Verify the
 tag version matches package.json and manifest.json" reads them off that commit.
 Lowercase ids and full semver, one package per tag.
 
-For a batch, let the first tag prove the pipeline before the rest fire:
+For a batch, **one tag per push**. Several refs in a single `git push` arrive as
+one push event that matches no tag filter, so nothing runs and nothing reports an
+error — the tags sit on the remote looking released while npm stays empty:
 
 ```bash
-git push origin plugin-bark/v1.1.0    # one run, confirms trusted publishing is still live
-git push origin plugin-feishu/v1.1.0 plugin-wecom/v1.1.0 …
+git push origin plugin-bark/v1.1.0      # the pilot: confirms trusted publishing is still live
+git push origin plugin-feishu/v1.1.0
+git push origin plugin-wecom/v1.1.0
+```
+
+When a batch was already pushed in one command and produced no runs, the tags
+exist so pushing them again is a no-op; delete and re-push each one to get the
+event:
+
+```bash
+git push origin --delete plugin-wecom/v1.1.0 && git push origin plugin-wecom/v1.1.0
 ```
 
 A trusted-publisher configuration expires if nothing publishes from it within
@@ -70,10 +81,20 @@ package from the tag → Install → Type-check the plugin sources → Build the
 plugin bundles → Validate the changed package → Verify the tag version → Test →
 Check the tarball against the host file whitelist → Publish to npm.
 
+`gh run list --json` has no `headTag` field in current gh, and a query on a
+missing field fails quietly into an empty result — select `head_branch`, which
+carries the tag name for a tag event:
+
 ```bash
-gh run list --workflow "Publish plugin" --limit 40 --json headTag,status,conclusion
+gh api "repos/bangzi-dev/plugins/actions/runs?per_page=40" \
+  --jq '.workflow_runs[] | select(.name=="Publish plugin") | "\(.head_branch)\t\(.status)\t\(.conclusion // "-")"'
 gh run view <id> --log-failed
 ```
+
+Count the runs against the tags first: a green list with fewer runs than tags is
+the batch-push problem above, not a fast pipeline. A whole job really can finish
+in ~15s for a notifier, so a quick success is not a skipped job — read the step
+conclusions before doubting it.
 
 Run `gh` from inside this repository. From a scratch directory it fails to
 determine the base repo and prints nothing at all, which reads exactly like a run
@@ -81,17 +102,22 @@ with an empty log — the single most confusing way to lose an afternoon here.
 
 ## Confirming npm has it
 
-Query the version document, never the packument's `latest`:
+The registry's read side lags a publish by minutes, and it lags on the version
+document as much as on `latest`, so a fresh release answers 404 to both:
 
 ```bash
 curl -s "https://registry.npmjs.org/@bangzi-dev%2Fplugin-bark/1.1.0" | jq .version
 ```
 
-`latest` comes off a cache that lags minutes behind a publish, so a package that
-is definitely live reads as missing. Corollary: a rerun that dies on `You cannot
-publish over the previously published versions: <x>` is confirmation that `<x>`
-shipped the first time. Do not "fix" it — delete the rerun from your mental model
-and go verify with the command above.
+Treat a 404 right after a green run as cache lag, and settle the question with the
+run log, which is not cached:
+
+```bash
+gh run view <id> --log | grep -E "npm notice (name|version)|^\+ @bangzi"
+```
+
+Corollary: a rerun that dies on `You cannot publish over the previously published
+versions: <x>` is confirmation that `<x>` shipped the first time. Do not "fix" it.
 
 ## Releasing the index
 
@@ -118,6 +144,8 @@ curl -s https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json | jq '
 | `Check the tarball against the host file whitelist` red | `files` in `package.json` ships something the host rejects, or omits `manifest.json`/`index.js` |
 | `Validate the changed package` red | manifest shape or the network-coverage check; fix forward, the tag is harmless since nothing published |
 | a rerun says `cannot publish over` | already live |
+| tags on the remote, runs missing | they went up in one `git push`; delete and re-push each |
+| green run, npm still 404 | read lag — check the publish notice in the log |
 | run list shows nothing | you are not in the repository directory |
 
 The repository has no Actions secrets by design, so nothing here is fixed by
