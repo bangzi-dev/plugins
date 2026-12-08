@@ -3,9 +3,8 @@ node_modules/
 *.log
 *.tgz
 
-# Generated bundles. These packages keep their code in plugin.js and ship the
-# single self-contained index.js that scripts/build.js produces from it.
-/packages/check-postgres/index.js
-/packages/check-mysql/index.js
-/packages/check-redis/index.js
-/packages/check-mongodb/index.js
+# Generated bundles: every code package writes plugin.ts and gets its entry from
+# scripts/build.js. A glob rather than a list because the point is that no package
+# is special any more. If that ever stops being true, a clean checkout reports it:
+# `bun run validate` refuses a package whose entry file is missing.
+/packages/*/index.js

@@ -6,36 +6,62 @@
 // which scripts/build.js inlines into index.js. The message envelope and the
 // BSON codec stay here — they are what makes this protocol MongoDB's.
 
-const rt = require('@bangzi-dev/plugin-runtime');
+import rt = require('@bangzi-dev/plugin-runtime');
+
+type Bytes = number[];
+type PacketReader = ReturnType<typeof rt.createReader>;
 
 const DEFAULT_PORT = 27017;
 const OP_MSG = 2013;
 
+// A decoded command document. Every reply field is read for one of two or three
+// purposes, so the value stays a union rather than being widened to any: that is
+// what keeps `doc.ok === 1` an honest comparison instead of a free pass.
+type BsonValue = string | number | boolean | null | BsonDoc | BsonValue[] | Binary;
+
+interface BsonDoc {
+  [key: string]: BsonValue;
+}
+
+// A BSON binary element, which is where the SASL payloads ride.
+interface Binary {
+  subtype: number;
+  bytes: Bytes;
+}
+
+interface MongoConfig {
+  username?: string;
+  password?: string;
+  authSource?: string;
+  database?: string;
+  tls?: boolean;
+}
+
 // BSON is little-endian throughout, unlike the PostgreSQL protocol.
-function cstring(name) {
+function cstring(name: string): Bytes {
   return rt.utf8Encode(name).concat([0]);
 }
 
-function bsonInt32(name, value) {
+function bsonInt32(name: string, value: number): Bytes {
   return [0x10].concat(cstring(name)).concat(rt.int32LE(value));
 }
 
-function bsonString(name, value) {
+function bsonString(name: string, value: string): Bytes {
   const bytes = rt.utf8Encode(value);
   return [0x02].concat(cstring(name)).concat(rt.int32LE(bytes.length + 1)).concat(bytes).concat([0]);
 }
 
-function bsonBinary(name, subtype, bytes) {
+function bsonBinary(name: string, subtype: number, bytes: Bytes): Bytes {
   return [0x05].concat(cstring(name)).concat(rt.int32LE(bytes.length)).concat([subtype]).concat(bytes);
 }
 
-function bsonDocument(elements) {
-  let body = [];
+function bsonDocument(elements: Bytes[]): Bytes {
+  let body: Bytes = [];
   for (let i = 0; i < elements.length; i++) body = body.concat(elements[i]);
   return rt.int32LE(body.length + 5).concat(body).concat([0]);
 }
 
-function decodeBsonValue(bytes, offset, type) {
+function decodeBsonValue(bytes: Bytes, offset: number, type: number): { value: BsonValue; next: number } {
   if (type === 0x01) return { value: rt.readDoubleLE(bytes, offset), next: offset + 8 };
   if (type === 0x02 || type === 0x0d || type === 0x0e) {
     const length = rt.readInt32LE(bytes, offset);
@@ -47,14 +73,15 @@ function decodeBsonValue(bytes, offset, type) {
   }
   if (type === 0x04) {
     const nested = decodeDocument(bytes, offset);
-    const items = [];
+    const items: BsonValue[] = [];
     const keys = Object.keys(nested.doc);
     for (let i = 0; i < keys.length; i++) items.push(nested.doc[keys[i]]);
     return { value: items, next: nested.next };
   }
   if (type === 0x05) {
     const length = rt.readInt32LE(bytes, offset);
-    return { value: { subtype: bytes[offset + 4], bytes: bytes.slice(offset + 5, offset + 5 + length) }, next: offset + 5 + length };
+    const binary: Binary = { subtype: bytes[offset + 4], bytes: bytes.slice(offset + 5, offset + 5 + length) };
+    return { value: binary, next: offset + 5 + length };
   }
   if (type === 0x06 || type === 0x0a || type === 0xff || type === 0x7f) return { value: null, next: offset };
   if (type === 0x07) return { value: rt.hexEncode(bytes.slice(offset, offset + 12)), next: offset + 12 };
@@ -67,10 +94,10 @@ function decodeBsonValue(bytes, offset, type) {
   throw new Error('unsupported BSON type 0x' + type.toString(16));
 }
 
-function decodeDocument(bytes, start) {
+function decodeDocument(bytes: Bytes, start: number): { doc: BsonDoc; next: number } {
   const length = rt.readInt32LE(bytes, start);
   const end = start + length;
-  const doc = {};
+  const doc: BsonDoc = {};
   let offset = start + 4;
   while (offset < end - 1) {
     const type = bytes[offset];
@@ -85,7 +112,7 @@ function decodeDocument(bytes, start) {
   return { doc: doc, next: end };
 }
 
-function buildOpMsg(requestId, document) {
+function buildOpMsg(requestId: number, document: Bytes): Bytes {
   // flagBits (0) followed by one kind-0 section holding the command document.
   const body = [0, 0, 0, 0, 0].concat(document);
   return rt.int32LE(body.length + 16)
@@ -95,7 +122,7 @@ function buildOpMsg(requestId, document) {
     .concat(body);
 }
 
-function readOpMsg(reader) {
+function readOpMsg(reader: PacketReader): BsonDoc {
   const header = reader.readExact(16);
   if (!header) throw new Error('connection closed while reading a MongoDB message header');
   const total = rt.readInt32LE(header, 0);
@@ -120,30 +147,30 @@ function readOpMsg(reader) {
   throw new Error('OP_MSG reply carried no body section');
 }
 
-function commandOk(doc) {
+function commandOk(doc: BsonDoc): boolean {
   const ok = doc.ok;
   return ok === 1 || ok === true || ok === 1.0;
 }
 
-function describeError(doc) {
-  const message = doc.errmsg || doc.error || 'command failed';
-  return doc.code ? message + ' (code ' + doc.code + ')' : message;
+function describeError(doc: BsonDoc): string {
+  const message = String(doc.errmsg || doc.error || 'command failed');
+  return doc.code ? message + ' (code ' + String(doc.code) + ')' : message;
 }
 
-function runCommand(conn, reader, requestId, elements) {
+function runCommand(conn: HostNetConnection, reader: PacketReader, requestId: number, elements: Bytes[]): BsonDoc {
   conn.write(rt.base64Encode(buildOpMsg(requestId, bsonDocument(elements))));
   const doc = readOpMsg(reader);
   if (!commandOk(doc)) throw new Error('MongoDB error: ' + describeError(doc));
   return doc;
 }
 
-function payloadOf(doc) {
-  const payload = doc.payload;
+function payloadOf(doc: BsonDoc): string {
+  const payload = doc.payload as Binary | undefined;
   if (!payload || !payload.bytes) throw new Error('MongoDB SASL reply carried no payload');
   return rt.utf8Decode(payload.bytes);
 }
 
-function authenticate(conn, reader, config, requestId) {
+function authenticate(conn: HostNetConnection, reader: PacketReader, config: MongoConfig, requestId: number): void {
   const user = String(config.username);
   const password = config.password ? String(config.password) : '';
   const authSource = config.authSource ? String(config.authSource) : 'admin';
@@ -163,7 +190,7 @@ function authenticate(conn, reader, config, requestId) {
   const final = rt.scramFinal({ clientNonce: clientNonce, clientFirstBare: clientFirstBare }, serverFirst, password);
   const clientFinal = final.withoutProof + ',p=' + rt.base64Encode(final.clientProof);
 
-  const conversationId = start.conversationId;
+  const conversationId = start.conversationId as number | undefined;
   if (conversationId === undefined || conversationId === null) throw new Error('MongoDB did not return a conversationId');
 
   let reply = runCommand(conn, reader, requestId + 1, [
@@ -188,9 +215,9 @@ function authenticate(conn, reader, config, requestId) {
   }
 }
 
-function check(ctx) {
+function check(ctx: BangziCheckContext): BangziCheckResult {
   const started = host.util.now();
-  const config = (ctx && ctx.config) || {};
+  const config = ((ctx && ctx.config) || {}) as MongoConfig;
   const target = rt.parseTarget(ctx.target, DEFAULT_PORT);
   const timeoutMs = rt.clampTimeoutMs(ctx);
   const database = config.database ? String(config.database) : 'admin';
@@ -206,7 +233,7 @@ function check(ctx) {
 
     runCommand(conn, reader, 20, [bsonInt32('ping', 1), bsonString('$db', database)]);
 
-    const version = hello.maxWireVersion !== undefined ? ' (maxWireVersion ' + hello.maxWireVersion + ')' : '';
+    const version = hello.maxWireVersion !== undefined ? ' (maxWireVersion ' + String(hello.maxWireVersion) + ')' : '';
     return {
       ok: true,
       latencyMs: host.util.now() - started,
@@ -217,4 +244,6 @@ function check(ctx) {
   }
 }
 
-module.exports = { check: check };
+const plugin: BangziCheckPlugin = { check: check };
+
+export = plugin;

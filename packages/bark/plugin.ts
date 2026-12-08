@@ -8,8 +8,39 @@
 const DEFAULT_SERVER = 'https://api.day.app';
 const ALLOWED_HOSTS = ['api.day.app', '*.day.app'];
 
-function resolveServer(config) {
-  const raw = config.server ? String(config.server) : DEFAULT_SERVER;
+// Mirrors manifest.configSchema, which the host validates before a call reaches here.
+interface BarkConfig {
+  deviceKey: string;
+  server: string;
+  group: string;
+}
+
+// The push body, and the two fields of Bark's response this plugin reads.
+interface BarkPayload {
+  device_key: string;
+  title: string;
+  body: string;
+  group?: string;
+}
+
+interface BarkResponse {
+  code?: number;
+  message?: string;
+}
+
+function readConfig(config: Record<string, unknown>): BarkConfig {
+  if (!config || typeof config.deviceKey !== 'string' || !config.deviceKey) {
+    throw new Error('bark: deviceKey is required');
+  }
+  return {
+    deviceKey: config.deviceKey,
+    server: typeof config.server === 'string' ? config.server : '',
+    group: typeof config.group === 'string' ? config.group : '',
+  };
+}
+
+function resolveServer(config: BarkConfig): string {
+  const raw = config.server || DEFAULT_SERVER;
   const server = raw.replace(/\/+$/, '');
   const match = /^https:\/\/([^/?#:]+)/.exec(server);
   if (!match) throw new Error('bark: server must be an https:// URL, got "' + raw + '"');
@@ -33,19 +64,19 @@ function resolveServer(config) {
   return server;
 }
 
-function buildTitle(event) {
-  const monitor = event.monitor || {};
+function buildTitle(event: BangziEvent): string {
+  const monitor: BangziMonitor = event.monitor || {};
   if (event.type === 'test') return 'Bangzi test notification';
   if (event.type === 'down') return '🔴 DOWN: ' + monitor.name;
   return '🟢 RECOVERED: ' + monitor.name;
 }
 
-function buildBody(event) {
-  const monitor = event.monitor || {};
-  const check = event.check || {};
+function buildBody(event: BangziEvent): string {
+  const monitor: BangziMonitor = event.monitor || {};
+  const check: BangziCheck = event.check || {};
   if (event.type === 'test') return 'The Bark channel is working.';
 
-  const lines = [];
+  const lines: string[] = [];
   if (monitor.url) lines.push('URL: ' + monitor.url);
   if (check.statusCode) lines.push('Status code: ' + check.statusCode);
   if (check.latencyMs !== null && check.latencyMs !== undefined) lines.push('Latency: ' + check.latencyMs + 'ms');
@@ -57,15 +88,13 @@ function buildBody(event) {
   return lines.join('\n');
 }
 
-function send(event, config) {
-  if (!config || !config.deviceKey) throw new Error('bark: deviceKey is required');
-
-  const body = {
-    device_key: String(config.deviceKey),
+function send(event: BangziEvent, config: BarkConfig): { ok: boolean } {
+  const body: BarkPayload = {
+    device_key: config.deviceKey,
     title: buildTitle(event),
     body: buildBody(event),
   };
-  if (config.group) body.group = String(config.group);
+  if (config.group) body.group = config.group;
 
   const response = host.http.post(resolveServer(config) + '/push', {
     headers: { 'Content-Type': 'application/json' },
@@ -73,7 +102,7 @@ function send(event, config) {
     timeoutMs: 8000,
   });
 
-  let result;
+  let result: BarkResponse;
   try {
     result = JSON.parse(response.body);
   } catch (err) {
@@ -85,12 +114,15 @@ function send(event, config) {
   return { ok: true };
 }
 
-module.exports = {
+const plugin: BangziNotifierPlugin = {
   notify: function (event, config) {
-    return send(event, config);
+    return send(event, readConfig(config));
   },
   test: function (config) {
-    send({ type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() }, config);
+    const event: BangziEvent = { type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() };
+    send(event, readConfig(config));
     return { ok: true, message: 'Bark test message sent' };
   },
 };
+
+export = plugin;

@@ -5,9 +5,45 @@
 
 const API = 'https://api.telegram.org';
 
-function buildText(event) {
-  const monitor = event.monitor || {};
-  const check = event.check || {};
+// Mirrors manifest.configSchema, which the host validates before a call reaches here.
+interface TelegramConfig {
+  botToken: string;
+  chatId: string;
+  parseMode: string;
+}
+
+// The per-event chat override this plugin honours. Nothing in bangzi sends it
+// today — it is the plugin's own extension point for one bot fanning out to
+// several chats, so it is declared here instead of claimed in the host contract.
+interface TelegramEvent extends BangziEvent {
+  chatIdOverride?: string | number;
+}
+
+interface TelegramBody {
+  chat_id: string | number;
+  text: string;
+  parse_mode?: string;
+}
+
+interface TelegramResponse {
+  ok?: boolean;
+  description?: string;
+}
+
+function readConfig(config: Record<string, unknown>): TelegramConfig {
+  if (!config || typeof config.botToken !== 'string' || !config.botToken) {
+    throw new Error('telegram: botToken is required');
+  }
+  return {
+    botToken: config.botToken,
+    chatId: typeof config.chatId === 'string' ? config.chatId : String(config.chatId || ''),
+    parseMode: typeof config.parseMode === 'string' ? config.parseMode : '',
+  };
+}
+
+function buildText(event: BangziEvent): string {
+  const monitor: BangziMonitor = event.monitor || {};
+  const check: BangziCheck = event.check || {};
   if (event.type === 'test') {
     return 'Bangzi test notification: the Telegram channel is working.';
   }
@@ -28,7 +64,7 @@ function buildText(event) {
   return lines.join('\n');
 }
 
-function resolveChatId(config, event) {
+function resolveChatId(config: TelegramConfig, event: TelegramEvent): string | number {
   // A per-event override lets one bot fan out to different chats.
   const raw = event && event.chatIdOverride ? event.chatIdOverride : config.chatId;
   const value = String(raw);
@@ -36,20 +72,19 @@ function resolveChatId(config, event) {
   return /^-?\d+$/.test(value) ? Number(value) : value;
 }
 
-function send(event, config) {
-  if (!config || !config.botToken) throw new Error('telegram: botToken is required');
+function send(event: TelegramEvent, config: TelegramConfig): { ok: boolean } {
   if (!config.chatId && !(event && event.chatIdOverride)) throw new Error('telegram: chatId is required');
 
-  const body = { chat_id: resolveChatId(config, event), text: buildText(event) };
-  if (config.parseMode && config.parseMode !== 'none') body.parse_mode = String(config.parseMode);
+  const body: TelegramBody = { chat_id: resolveChatId(config, event), text: buildText(event) };
+  if (config.parseMode && config.parseMode !== 'none') body.parse_mode = config.parseMode;
 
-  const response = host.http.post(API + '/bot' + String(config.botToken) + '/sendMessage', {
+  const response = host.http.post(API + '/bot' + config.botToken + '/sendMessage', {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     timeoutMs: 8000,
   });
 
-  let result;
+  let result: TelegramResponse;
   try {
     result = JSON.parse(response.body);
   } catch (err) {
@@ -61,12 +96,15 @@ function send(event, config) {
   return { ok: true };
 }
 
-module.exports = {
+const plugin: BangziNotifierPlugin = {
   notify: function (event, config) {
-    return send(event, config);
+    return send(event, readConfig(config));
   },
   test: function (config) {
-    send({ type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() }, config);
+    const event: TelegramEvent = { type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() };
+    send(event, readConfig(config));
     return { ok: true, message: 'Telegram test message sent' };
   },
 };
+
+export = plugin;

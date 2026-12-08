@@ -7,7 +7,12 @@
 // and assertion helpers come from @bangzi-dev/plugin-runtime, which
 // scripts/build.js inlines into index.js.
 
-const rt = require('@bangzi-dev/plugin-runtime');
+import rt = require('@bangzi-dev/plugin-runtime');
+
+type Bytes = number[];
+type PacketReader = ReturnType<typeof rt.createReader>;
+type Cursor = ReturnType<typeof rt.createCursor>;
+type Target = ReturnType<typeof rt.parseTarget>;
 
 const DEFAULT_PORT = 3306;
 
@@ -26,8 +31,45 @@ const CLIENT_PLUGIN_AUTH = 0x00080000;
 const MAX_PACKET_SIZE = 0x01000000;
 const UTF8MB4_GENERAL_CI = 45;
 
+// Mirrors manifest.configSchema: the host validates the shape before a check runs,
+// so naming it here is a narrowing rather than a promise, and it is what turns a
+// read of a field the schema does not have into a build error.
+interface MysqlConfig {
+  username?: string;
+  password?: string;
+  database?: string;
+  tlsMode?: 'off' | 'required' | 'verify-ca' | 'verify-full';
+  tlsRootCert?: string;
+  tlsServerName?: string;
+  mode?: 'liveness' | 'assert';
+  query?: string;
+  expectColumn?: string;
+  expectOperator?: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'notEmpty' | 'empty';
+  expectValue?: string;
+  maxRows?: number;
+}
+
+interface Packet {
+  seq: number;
+  payload: Bytes;
+}
+
+interface Greeting {
+  serverVersion: string;
+  connectionId: number;
+  capabilities: number;
+  salt: Bytes;
+  authPlugin: string;
+}
+
+// A text result set: every column arrives as a length-encoded string, or as NULL.
+interface QueryResult {
+  columns: string[];
+  rows: (string | null)[][];
+}
+
 // Packet framing is little-endian, and the length header is only 24 bits wide.
-function readPacket(reader) {
+function readPacket(reader: PacketReader): Packet | null {
   const header = reader.readExact(4);
   if (!header) return null;
   const length = header[0] | (header[1] << 8) | (header[2] << 16);
@@ -36,7 +78,7 @@ function readPacket(reader) {
   return { seq: header[3], payload: payload };
 }
 
-function writePacket(conn, seq, payload) {
+function writePacket(conn: HostNetConnection, seq: number, payload: Bytes): void {
   const frame = [payload.length & 0xff, (payload.length >> 8) & 0xff, (payload.length >> 16) & 0xff, seq & 0xff];
   for (let i = 0; i < payload.length; i++) frame.push(payload[i]);
   conn.write(rt.base64Encode(frame));
@@ -45,7 +87,7 @@ function writePacket(conn, seq, payload) {
 // Length-encoded integer: the first byte is either the value or a marker for how
 // many bytes follow it, with 0xfb standing for NULL. The cursor consumes the
 // marker, so a decode reads as a description of the packet.
-function lenenc(cur) {
+function lenenc(cur: Cursor): number | null {
   const first = cur.byte();
   if (first < 0xfb) return first;
   if (first === 0xfb) return null;
@@ -60,12 +102,12 @@ function lenenc(cur) {
   return low;
 }
 
-function lenstr(cur) {
+function lenstr(cur: Cursor): string | null {
   const length = lenenc(cur);
   return length === null ? null : cur.text(length);
 }
 
-function parseErrorPacket(payload) {
+function parseErrorPacket(payload: Bytes): string {
   const cur = rt.createCursor(payload);
   cur.skip(1); // the 0xff marker
   const code = cur.uint16LE();
@@ -74,7 +116,7 @@ function parseErrorPacket(payload) {
   return code + (state ? ' (' + state + ')' : '') + ' ' + cur.text(cur.remaining());
 }
 
-function parseGreeting(payload) {
+function parseGreeting(payload: Bytes): Greeting {
   const cur = rt.createCursor(payload);
   const protocol = cur.byte();
   if (protocol !== 10) throw new Error('unsupported MySQL protocol version ' + protocol);
@@ -106,7 +148,9 @@ function parseGreeting(payload) {
   };
 }
 
-function authResponse(plugin, password, salt) {
+// null is how this says "the server asked for a plugin we cannot answer with",
+// which the caller turns into an error naming it.
+function authResponse(plugin: string, password: string | undefined, salt: Bytes): Bytes | null {
   if (!password) return [];
   if (plugin === 'mysql_native_password') {
     const stage1 = rt.sha1Bytes(rt.byteString(rt.utf8Encode(password)));
@@ -124,7 +168,7 @@ function authResponse(plugin, password, salt) {
 // The 32 bytes every client leads a connection with: the capabilities it
 // actually implements, the largest packet it will assemble, the collation, and
 // the reserved filler that has to be there for the offsets after it to line up.
-function pushClientHeader(out, capabilities) {
+function pushClientHeader(out: Bytes, capabilities: number): void {
   rt.pushUint32LE(out, capabilities);
   rt.pushUint32LE(out, MAX_PACKET_SIZE);
   out.push(UTF8MB4_GENERAL_CI);
@@ -135,14 +179,22 @@ function pushClientHeader(out, capabilities) {
 // sends no answer to it, which is precisely why the host cannot negotiate TLS at
 // connect time for this protocol — the request bytes belong to MySQL, and the
 // switch happens the moment they are written.
-function buildSslRequest(capabilities) {
-  const out = [];
+function buildSslRequest(capabilities: number): Bytes {
+  const out: Bytes = [];
   pushClientHeader(out, capabilities | CLIENT_SSL);
   return out;
 }
 
-function buildHandshakeResponse(options) {
-  const out = [];
+interface HandshakeOptions {
+  capabilities: number;
+  username: string;
+  authResponse: Bytes;
+  database: string;
+  authPlugin: string;
+}
+
+function buildHandshakeResponse(options: HandshakeOptions): Bytes {
+  const out: Bytes = [];
   pushClientHeader(out, options.capabilities);
   rt.pushCString(out, options.username);
 
@@ -157,13 +209,18 @@ function buildHandshakeResponse(options) {
 // Returns the sequence number the HandshakeResponse41 must carry, which is 2 once
 // an SSLRequest has been read by the server, and the negotiated TLS state so the
 // check message can say what it actually proved.
-function negotiateTls(conn, capabilities, config, target) {
+function negotiateTls(
+  conn: HostNetConnection,
+  capabilities: number,
+  config: MysqlConfig,
+  target: Target
+): { seq: number; tls: HostNetTLSInfo | null } {
   const mode = config.tlsMode || 'off';
   if (mode === 'off') return { seq: 1, tls: null };
 
   writePacket(conn, 1, buildSslRequest(capabilities));
 
-  const options = {};
+  const options: HostNetStartTlsOptions = {};
   if (mode === 'required') {
     // Encryption without authentication, the equivalent of mysql --ssl-mode=REQUIRED.
     // Stock MySQL 8 generates a certificate with no subjectAltName, so this is the
@@ -185,7 +242,14 @@ function negotiateTls(conn, capabilities, config, target) {
 // under the public key the server hands out mid-conversation. Every byte of that
 // exchange is MySQL's, so the plugin frames it and the host supplies only the
 // cipher.
-function requestFullAuth(conn, reader, packet, salt, config, secure) {
+function requestFullAuth(
+  conn: HostNetConnection,
+  reader: PacketReader,
+  packet: Packet,
+  salt: Bytes,
+  config: MysqlConfig,
+  secure: boolean
+): void {
   if (secure) {
     writePacket(conn, packet.seq + 1, rt.utf8Encode(String(config.password || '')).concat([0]));
     return;
@@ -216,7 +280,13 @@ function requestFullAuth(conn, reader, packet, salt, config, secure) {
   writePacket(conn, answer.seq + 1, rt.rsaEncrypt(publicKey, masked, 'sha1'));
 }
 
-function authenticate(conn, reader, greeting, config, target) {
+function authenticate(
+  conn: HostNetConnection,
+  reader: PacketReader,
+  greeting: Greeting,
+  config: MysqlConfig,
+  target: Target
+): { tls: HostNetTLSInfo | null; plugin: string } {
   let plugin = greeting.authPlugin || 'mysql_native_password';
   let salt = greeting.salt;
   let response = authResponse(plugin, config.password, salt);
@@ -278,21 +348,24 @@ function authenticate(conn, reader, greeting, config, target) {
   throw new Error('MySQL authentication did not converge');
 }
 
-function parseColumnName(payload) {
+function parseColumnName(payload: Bytes): string {
   // catalog, schema, table, org_table — then the name we are after.
   const cur = rt.createCursor(payload);
   for (let i = 0; i < 4; i++) lenstr(cur);
-  return lenstr(cur);
+  const name = lenstr(cur);
+  // A column definition always ends with its name; 0xfb here is a broken server.
+  if (name === null) throw new Error('MySQL column definition carried no name');
+  return name;
 }
 
-function decodeRow(payload, columnCount) {
+function decodeRow(payload: Bytes, columnCount: number): (string | null)[] {
   const cur = rt.createCursor(payload);
-  const row = [];
+  const row: (string | null)[] = [];
   for (let c = 0; c < columnCount; c++) row.push(lenstr(cur));
   return row;
 }
 
-function runQuery(conn, reader, sql, maxRows) {
+function runQuery(conn: HostNetConnection, reader: PacketReader, sql: string, maxRows: number): QueryResult {
   writePacket(conn, 0, [0x03].concat(rt.utf8Encode(sql)));
 
   const first = readPacket(reader);
@@ -302,7 +375,8 @@ function runQuery(conn, reader, sql, maxRows) {
   if (head === 0x00) return { columns: [], rows: [] };
 
   const columnCount = lenenc(rt.createCursor(first.payload));
-  const columns = [];
+  if (columnCount === null) throw new Error('MySQL result set header carries no column count');
+  const columns: string[] = [];
   for (let i = 0; i < columnCount; i++) {
     const column = readPacket(reader);
     if (!column) throw new Error('truncated column definition');
@@ -314,7 +388,7 @@ function runQuery(conn, reader, sql, maxRows) {
   if (!afterColumns) throw new Error('truncated result set header');
   if (afterColumns.payload[0] === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(afterColumns.payload));
 
-  const rows = [];
+  const rows: (string | null)[][] = [];
   for (;;) {
     const packet = readPacket(reader);
     if (!packet) throw new Error('truncated result set');
@@ -330,9 +404,9 @@ function runQuery(conn, reader, sql, maxRows) {
   return { columns: columns, rows: rows };
 }
 
-function check(ctx) {
+function check(ctx: BangziCheckContext): BangziCheckResult {
   const started = host.util.now();
-  const config = (ctx && ctx.config) || {};
+  const config = ((ctx && ctx.config) || {}) as MysqlConfig;
   const target = rt.parseTarget(ctx.target, DEFAULT_PORT);
   const timeoutMs = rt.clampTimeoutMs(ctx);
   const mode = config.mode === 'assert' ? 'assert' : 'liveness';
@@ -375,4 +449,6 @@ function check(ctx) {
   }
 }
 
-module.exports = { check: check };
+const plugin: BangziCheckPlugin = { check: check };
+
+export = plugin;

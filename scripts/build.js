@@ -4,13 +4,17 @@
 // Bundles each plugin's source into the single self-contained index.js the host
 // loads.
 //
-//   bun run scripts/build.js                 # every package that has plugin.js
+//   bun run scripts/build.js                 # every package that has a plugin source
 //   bun run scripts/build.js check-postgres  # one or more by directory name
 //
 // The host reads exactly one file per plugin, from a tarball that may contain no
 // other paths, so a shared module is only usable if it is inlined at build time.
 // The result is generated: index.js is not committed, and validate, the tests and
 // npm publish all run against what this script writes.
+//
+// A package's source is plugin.ts, and TypeScript costs nothing here because the
+// entry has to be bundled anyway. The check that pays for the language is
+// `bun run check:types`, and it reads these same files.
 //
 // Bun.build options are load-bearing. `format: cjs` with a CommonJS entry emits
 // the entry unwrapped at the top level, so `module.exports` survives and the
@@ -28,9 +32,17 @@ const { stripCommentsAndStrings, FORBIDDEN_TOKENS } = require('@bangzi-dev/devki
 const ROOT = path.resolve(__dirname, '..');
 const PACKAGES = path.join(ROOT, 'packages');
 
-const SOURCE_FILE = 'plugin.js';
+// Every package's entry is generated from plugin.ts. One language is the point: a
+// reviewer, and `bun run check:types`, always know which file to read.
+const SOURCE_FILES = ['plugin.ts'];
 const ARTIFACT_FILE = 'index.js';
-const BANNER = '// Generated from ' + SOURCE_FILE + ' by scripts/build.js. Do not edit.\n';
+const RUNTIME_MODULE = '@bangzi-dev/plugin-runtime';
+
+// The banner names the file it was generated from, which is the first thing a
+// reader of a committed package needs to know.
+function bannerFor(sourceFile) {
+  return '// Generated from ' + sourceFile + ' by scripts/build.js. Do not edit.\n';
+}
 
 // host.net.connect caps a compiled entry at 4 MiB; a bundle that grows past it is
 // refused at install, so fail the build long before that.
@@ -60,10 +72,11 @@ async function bundle(sourcePath) {
   return result.outputs[0].text();
 }
 
-// The artifact must satisfy the same contract a hand-written plugin does, plus
-// prove that nothing is left to resolve at load time. The host injects `require`
-// as a stub that throws, so a leftover import only surfaces when a user installs.
-function auditBundle(text) {
+// The artifact has to satisfy the same contract a source author writes against,
+// plus prove that nothing is left to resolve at load time. The host injects
+// `require` as a stub that throws, so a leftover import only surfaces when a user
+// installs.
+function auditBundle(text, source) {
   const problems = [];
   const stripped = stripCommentsAndStrings(text);
 
@@ -76,9 +89,13 @@ function auditBundle(text) {
   for (const shim of UNWANTED_SHIMS) {
     if (stripped.includes(shim)) problems.push(`bun injected an unexpected shim (${shim})`);
   }
-  // Proof that the shared runtime really was inlined rather than dropped.
-  for (const helper of ['function createReader', 'function parseTarget']) {
-    if (!text.includes(helper)) problems.push(`shared runtime helper missing from bundle (${helper})`);
+  // Proof that the shared runtime really was inlined rather than dropped, for the
+  // packages that ask for it. A notifier that never requires it has nothing to
+  // inline, and the byte floor below is what catches that mistake instead.
+  if (source && source.includes(RUNTIME_MODULE)) {
+    for (const helper of ['function createReader', 'function parseTarget']) {
+      if (!text.includes(helper)) problems.push(`shared runtime helper missing from bundle (${helper})`);
+    }
   }
   const bytes = Buffer.byteLength(text, 'utf8');
   if (bytes > MAX_ARTIFACT_BYTES) problems.push(`bundle is ${bytes} bytes, over the ${MAX_ARTIFACT_BYTES} byte entry limit`);
@@ -87,32 +104,42 @@ function auditBundle(text) {
   return problems;
 }
 
+// Every code package is source-backed now; the directories without a plugin source
+// are the themes, which ship assets and have no entry to generate.
+function sourceFileFor(dir) {
+  return SOURCE_FILES.find((name) => fs.existsSync(path.join(dir, name))) || null;
+}
+
 async function buildPackage(dir) {
-  const sourcePath = path.join(dir, SOURCE_FILE);
+  const sourceFile = sourceFileFor(dir);
+  if (!sourceFile) {
+    throw new Error(`${path.basename(dir)}: no ${SOURCE_FILES.join(' or ')} to build from`);
+  }
+  const sourcePath = path.join(dir, sourceFile);
   const artifactPath = path.join(dir, ARTIFACT_FILE);
+  const source = fs.readFileSync(sourcePath, 'utf8');
   const text = await bundle(sourcePath);
-  const problems = auditBundle(text);
+  const problems = auditBundle(text, source);
   if (problems.length) {
     throw new Error(`${path.basename(dir)}: generated bundle is not loadable:\n  - ${problems.join('\n  - ')}`);
   }
-  const contents = BANNER + text;
+  const contents = bannerFor(sourceFile) + text;
   const previous = fs.existsSync(artifactPath) ? fs.readFileSync(artifactPath, 'utf8') : null;
   if (previous !== contents) fs.writeFileSync(artifactPath, contents, 'utf8');
   return {
     id: path.basename(dir),
+    source: sourceFile,
     bytes: Buffer.byteLength(contents, 'utf8'),
     changed: previous !== contents,
     text: contents,
   };
 }
 
-// A package opts in by having a plugin.js; the handwritten plugins keep shipping
-// their source directly until they are migrated.
 function sourceBackedPackages() {
   if (!fs.existsSync(PACKAGES)) return [];
   return fs
     .readdirSync(PACKAGES, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(PACKAGES, entry.name, SOURCE_FILE)))
+    .filter((entry) => entry.isDirectory() && sourceFileFor(path.join(PACKAGES, entry.name)))
     .map((entry) => entry.name)
     .sort();
 }
@@ -120,7 +147,7 @@ function sourceBackedPackages() {
 async function main(argv) {
   const ids = argv.length ? argv : sourceBackedPackages();
   if (!ids.length) {
-    console.log(`build: no ${SOURCE_FILE} sources under ${path.relative(ROOT, PACKAGES)}`);
+    console.log(`build: no ${SOURCE_FILES.join('/')} sources under ${path.relative(ROOT, PACKAGES)}`);
     return 0;
   }
   for (const id of ids) {
@@ -145,4 +172,13 @@ if (require.main === module) {
   );
 }
 
-module.exports = { bundle, auditBundle, buildPackage, sourceBackedPackages, SOURCE_FILE, ARTIFACT_FILE, BANNER };
+module.exports = {
+  bundle,
+  auditBundle,
+  buildPackage,
+  sourceBackedPackages,
+  sourceFileFor,
+  bannerFor,
+  SOURCE_FILES,
+  ARTIFACT_FILE,
+};

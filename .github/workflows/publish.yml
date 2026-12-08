@@ -49,12 +49,18 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # Reads the sources, so it goes first, exactly as in CI: a typo against the
+      # host contract should fail before the build spends time generating an entry
+      # for it.
+      - name: Type-check the plugin sources
+        run: bun run check:types
+
       # index.js is generated, so everything after this point has to run on the
-      # artifact rather than on the committed source.
-      - name: Build the plugin bundle
-        env:
-          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
-        run: bun run build "$PLUGIN_ID"
+      # artifact rather than on the committed source. The whole repository builds,
+      # not just the tagged package: every package is generated now, and the suite
+      # loads each one's entry.
+      - name: Build the plugin bundles
+        run: bun run build
 
       - name: Validate the changed package
         env:

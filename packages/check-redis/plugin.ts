@@ -4,18 +4,44 @@
 // the ACL `AUTH user pass` form), select a database, PING, and optionally run
 // one assertion command. Byte, reader and target helpers come from
 // @bangzi-dev/plugin-runtime, which scripts/build.js inlines into index.js.
+//
+// Written as TypeScript against `import = require`, which is the form a CommonJS
+// dependency takes: the sandbox has no module loader, so the bundler has to
+// resolve and inline this itself rather than leave an import behind.
 
-const rt = require('@bangzi-dev/plugin-runtime');
+import rt = require('@bangzi-dev/plugin-runtime');
+
+type Bytes = number[];
+type PacketReader = ReturnType<typeof rt.createReader>;
 
 const DEFAULT_PORT = 6379;
 const MAX_REPLY_BYTES = 65536;
 
-function pushAscii(out, text) {
+// Mirrors manifest.configSchema. The host validates the shape before a check runs,
+// so reading it here is a narrowing, not a promise.
+interface RedisConfig {
+  username?: string;
+  password?: string;
+  database?: number | string;
+  tls?: boolean;
+  mode?: 'ping' | 'assert';
+  command?: string;
+  expectReply?: string;
+
+}
+
+// A RESP reply, flattened: the server only ever sends these six shapes.
+interface Reply {
+  type: 'status' | 'error' | 'integer' | 'bulk' | 'nil' | 'array';
+  value: string | number | null | Reply[];
+}
+
+function pushAscii(out: Bytes, text: string): void {
   for (let i = 0; i < text.length; i++) out.push(text.charCodeAt(i));
 }
 
-function encodeCommand(args) {
-  const out = [];
+function encodeCommand(args: unknown[]): Bytes {
+  const out: Bytes = [];
   pushAscii(out, '*' + args.length + '\r\n');
   for (let i = 0; i < args.length; i++) {
     const bytes = rt.utf8Encode(String(args[i]));
@@ -26,8 +52,8 @@ function encodeCommand(args) {
   return out;
 }
 
-function readLine(reader) {
-  const out = [];
+function readLine(reader: PacketReader): Bytes {
+  const out: Bytes = [];
   for (;;) {
     const byte = reader.readExact(1);
     if (!byte) throw new Error('connection closed while reading a RESP line');
@@ -40,7 +66,7 @@ function readLine(reader) {
   }
 }
 
-function readReply(reader, depth) {
+function readReply(reader: PacketReader, depth: number): Reply {
   if (depth > 8) throw new Error('RESP reply is nested too deeply');
   const line = readLine(reader);
   if (line.length === 0) throw new Error('empty RESP reply line');
@@ -63,34 +89,35 @@ function readReply(reader, depth) {
     const count = parseInt(rest, 10);
     if (count < 0) return { type: 'nil', value: null };
     if (count > 1000) throw new Error('RESP array reply of ' + count + ' items exceeds the plugin limit');
-    const items = [];
+    const items: Reply[] = [];
     for (let i = 0; i < count; i++) items.push(readReply(reader, depth + 1));
     return { type: 'array', value: items };
   }
   throw new Error('unsupported RESP type "' + prefix + '"');
 }
 
-function renderReply(reply) {
+function renderReply(reply: Reply): string {
   if (reply.type === 'nil') return '';
   if (reply.type === 'integer') return String(reply.value);
   if (reply.type === 'array') {
-    const parts = [];
-    for (let i = 0; i < reply.value.length; i++) parts.push(renderReply(reply.value[i]));
+    const items = reply.value as Reply[];
+    const parts: string[] = [];
+    for (let i = 0; i < items.length; i++) parts.push(renderReply(items[i]));
     return parts.join(',');
   }
   return String(reply.value);
 }
 
-function command(conn, reader, args) {
+function command(conn: HostNetConnection, reader: PacketReader, args: unknown[]): Reply {
   conn.write(rt.base64Encode(encodeCommand(args)));
   const reply = readReply(reader, 0);
-  if (reply.type === 'error') throw new Error('Redis error: ' + reply.value);
+  if (reply.type === 'error') throw new Error('Redis error: ' + String(reply.value));
   return reply;
 }
 
-function check(ctx) {
+function check(ctx: BangziCheckContext): BangziCheckResult {
   const started = host.util.now();
-  const config = (ctx && ctx.config) || {};
+  const config = ((ctx && ctx.config) || {}) as RedisConfig;
   const target = rt.parseTarget(ctx.target, DEFAULT_PORT);
   const timeoutMs = rt.clampTimeoutMs(ctx);
   const mode = config.mode === 'assert' ? 'assert' : 'ping';
@@ -123,7 +150,7 @@ function check(ctx) {
     }
 
     const args = String(config.command).split(/\s+/);
-    const cleaned = [];
+    const cleaned: string[] = [];
     for (let i = 0; i < args.length; i++) {
       if (args[i] !== '') cleaned.push(args[i]);
     }
@@ -141,4 +168,6 @@ function check(ctx) {
   }
 }
 
-module.exports = { check: check };
+const plugin: BangziCheckPlugin = { check: check };
+
+export = plugin;

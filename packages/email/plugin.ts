@@ -8,8 +8,34 @@
 const DEFAULT_ENDPOINT = 'https://api.resend.com/emails';
 const ALLOWED_HOSTS = ['api.resend.com'];
 
-function resolveEndpoint(config) {
-  const raw = config.endpoint ? String(config.endpoint) : DEFAULT_ENDPOINT;
+// Mirrors manifest.configSchema, which the host validates before a call reaches here.
+interface EmailConfig {
+  apiKey: string;
+  from: string;
+  // The schema asks for a string and the console can only type one, but a list
+  // arrives just as easily from an API call, so both spellings survive to
+  // parseRecipients.
+  to: string | string[];
+  endpoint: string;
+  subject: string;
+}
+
+function readConfig(config: Record<string, unknown>): EmailConfig {
+  if (!config || typeof config.apiKey !== 'string' || !config.apiKey) {
+    throw new Error('email: apiKey is required');
+  }
+  if (!config.from) throw new Error('email: from is required');
+  return {
+    apiKey: config.apiKey,
+    from: String(config.from),
+    to: Array.isArray(config.to) ? config.to.map(String) : String(config.to || ''),
+    endpoint: typeof config.endpoint === 'string' ? config.endpoint : '',
+    subject: typeof config.subject === 'string' ? config.subject : '',
+  };
+}
+
+function resolveEndpoint(config: EmailConfig): string {
+  const raw = config.endpoint || DEFAULT_ENDPOINT;
   const match = /^https:\/\/([^/?#:]+)/.exec(raw);
   if (!match) throw new Error('email: endpoint must be an https:// URL, got "' + raw + '"');
 
@@ -20,10 +46,10 @@ function resolveEndpoint(config) {
   return raw;
 }
 
-function parseRecipients(value) {
+function parseRecipients(value: string | string[]): string[] {
   if (Array.isArray(value)) return value.map(String);
   const parts = String(value).split(',');
-  const out = [];
+  const out: string[] = [];
   for (let i = 0; i < parts.length; i++) {
     const trimmed = parts[i].trim();
     if (trimmed !== '') out.push(trimmed);
@@ -31,22 +57,22 @@ function parseRecipients(value) {
   return out;
 }
 
-function buildSubject(event, config) {
-  if (config.subject) return String(config.subject);
-  const monitor = event.monitor || {};
+function buildSubject(event: BangziEvent, config: EmailConfig): string {
+  if (config.subject) return config.subject;
+  const monitor: BangziMonitor = event.monitor || {};
   if (event.type === 'test') return 'Bangzi test notification';
   if (event.type === 'down') return '[Bangzi] DOWN: ' + monitor.name;
   return '[Bangzi] RECOVERED: ' + monitor.name;
 }
 
-function buildText(event) {
-  const monitor = event.monitor || {};
-  const check = event.check || {};
+function buildText(event: BangziEvent): string {
+  const monitor: BangziMonitor = event.monitor || {};
+  const check: BangziCheck = event.check || {};
   if (event.type === 'test') {
     return 'This is a test notification from Bangzi. The email channel is working.\n';
   }
 
-  const lines = [];
+  const lines: string[] = [];
   lines.push(event.type === 'down' ? 'Monitor is DOWN: ' + monitor.name : 'Monitor RECOVERED: ' + monitor.name);
   if (monitor.url) lines.push('URL: ' + monitor.url);
   if (check.statusCode) lines.push('Status code: ' + check.statusCode);
@@ -60,10 +86,7 @@ function buildText(event) {
   return lines.join('\n') + '\n';
 }
 
-function send(event, config) {
-  if (!config || !config.apiKey) throw new Error('email: apiKey is required');
-  if (!config.from) throw new Error('email: from is required');
-
+function send(event: BangziEvent, config: EmailConfig): { ok: boolean } {
   const recipients = parseRecipients(config.to);
   if (recipients.length === 0) throw new Error('email: at least one recipient is required');
 
@@ -77,7 +100,7 @@ function send(event, config) {
   const response = host.http.post(resolveEndpoint(config), {
     headers: {
       'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + String(config.apiKey),
+      Authorization: 'Bearer ' + config.apiKey,
     },
     body: JSON.stringify(body),
     timeoutMs: 8000,
@@ -89,12 +112,15 @@ function send(event, config) {
   return { ok: true };
 }
 
-module.exports = {
+const plugin: BangziNotifierPlugin = {
   notify: function (event, config) {
-    return send(event, config);
+    return send(event, readConfig(config));
   },
   test: function (config) {
-    send({ type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() }, config);
+    const event: BangziEvent = { type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() };
+    send(event, readConfig(config));
     return { ok: true, message: 'Test email sent' };
   },
 };
+
+export = plugin;

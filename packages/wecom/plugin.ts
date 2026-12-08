@@ -7,9 +7,40 @@
 
 const ENDPOINT = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=';
 
-function buildText(event) {
-  const monitor = event.monitor || {};
-  const check = event.check || {};
+// Mirrors manifest.configSchema, which the host validates before a call reaches here.
+interface WeComConfig {
+  key: string;
+  messageType: string;
+  mentionedMobiles: string[];
+}
+
+// One of the two bodies WeCom accepts; each mode carries its own payload object.
+interface WeComBody {
+  msgtype: 'text' | 'markdown';
+  text?: { content: string; mentioned_mobile_list: string[] };
+  markdown?: { content: string };
+}
+
+interface WeComResponse {
+  errcode?: number;
+  errmsg?: string;
+}
+
+function readConfig(config: Record<string, unknown>): WeComConfig {
+  // The webhook key is the whole credential: it is the query string and nothing else.
+  if (!config || typeof config.key !== 'string' || !config.key) {
+    throw new Error('wecom: key is required');
+  }
+  return {
+    key: config.key,
+    messageType: typeof config.messageType === 'string' ? config.messageType : '',
+    mentionedMobiles: Array.isArray(config.mentionedMobiles) ? config.mentionedMobiles.map(String) : [],
+  };
+}
+
+function buildText(event: BangziEvent): string {
+  const monitor: BangziMonitor = event.monitor || {};
+  const check: BangziCheck = event.check || {};
   if (event.type === 'test') {
     return 'Bangzi test notification: the WeCom channel is working.';
   }
@@ -30,12 +61,10 @@ function buildText(event) {
   return lines.join('\n');
 }
 
-function send(event, config) {
-  if (!config || !config.key) throw new Error('wecom: key is required');
-
-  const mentioned = Array.isArray(config.mentionedMobiles) ? config.mentionedMobiles.map(String) : [];
+function send(event: BangziEvent, config: WeComConfig): { ok: boolean } {
+  const mentioned = config.mentionedMobiles;
   const text = buildText(event);
-  let body;
+  let body: WeComBody;
 
   if (config.messageType === 'text') {
     body = { msgtype: 'text', text: { content: text, mentioned_mobile_list: mentioned } };
@@ -44,13 +73,13 @@ function send(event, config) {
     body = { msgtype: 'markdown', markdown: { content: content } };
   }
 
-  const response = host.http.post(ENDPOINT + host.crypto.urlEncode(String(config.key)), {
+  const response = host.http.post(ENDPOINT + host.crypto.urlEncode(config.key), {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     timeoutMs: 8000,
   });
 
-  let result;
+  let result: WeComResponse;
   try {
     result = JSON.parse(response.body);
   } catch (err) {
@@ -62,12 +91,15 @@ function send(event, config) {
   return { ok: true };
 }
 
-module.exports = {
+const plugin: BangziNotifierPlugin = {
   notify: function (event, config) {
-    return send(event, config);
+    return send(event, readConfig(config));
   },
   test: function (config) {
-    send({ type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() }, config);
+    const event: BangziEvent = { type: 'test', monitor: {}, check: {}, occurredAt: new Date().toISOString() };
+    send(event, readConfig(config));
     return { ok: true, message: 'WeCom test message sent' };
   },
 };
+
+export = plugin;
