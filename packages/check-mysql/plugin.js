@@ -3,47 +3,30 @@
 // Implements the parts of the client/server protocol a monitor needs, on top of
 // the handle returned by host.net.connect: handshake parsing, TLS negotiation,
 // authentication (mysql_native_password, the caching_sha2_password fast path and
-// its full authentication), COM_QUERY and text result sets. Byte, reader and
-// assertion helpers come from @bangzi-dev/plugin-runtime, which scripts/build.js
-// inlines into index.js.
+// its full authentication), COM_QUERY and text result sets. Byte, cursor, reader
+// and assertion helpers come from @bangzi-dev/plugin-runtime, which
+// scripts/build.js inlines into index.js.
 
 const rt = require('@bangzi-dev/plugin-runtime');
 
 const DEFAULT_PORT = 3306;
 
-// Only the capabilities this plugin actually implements are advertised.
+// Only the capabilities this plugin actually implements are advertised. The
+// length-encoded client-data flag is deliberately absent: the auth response is
+// at most 32 bytes, so the single length byte below is all it ever needs.
 const CLIENT_LONG_PASSWORD = 0x00000001;
 const CLIENT_LONG_FLAG = 0x00000004;
 const CLIENT_CONNECT_WITH_DB = 0x00000008;
-const CLIENT_SSL = 0x00000800;
 const CLIENT_PROTOCOL_41 = 0x00000200;
+const CLIENT_SSL = 0x00000800;
 const CLIENT_TRANSACTIONS = 0x00002000;
 const CLIENT_SECURE_CONNECTION = 0x00008000;
 const CLIENT_PLUGIN_AUTH = 0x00080000;
-const CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA = 0x00200000;
 
 const MAX_PACKET_SIZE = 0x01000000;
 const UTF8MB4_GENERAL_CI = 45;
 
 // Packet framing is little-endian, and the length header is only 24 bits wide.
-function readLenEncInt(bytes, offset) {
-  const first = bytes[offset];
-  if (first < 0xfb) return { value: first, next: offset + 1 };
-  if (first === 0xfb) return { value: null, next: offset + 1 };
-  if (first === 0xfc) return { value: bytes[offset + 1] | (bytes[offset + 2] << 8), next: offset + 3 };
-  if (first === 0xfd) {
-    return { value: bytes[offset + 1] | (bytes[offset + 2] << 8) | (bytes[offset + 3] << 16), next: offset + 4 };
-  }
-  // 0xfe carries 8 bytes; the low 32 bits are enough for anything we read.
-  return { value: rt.readUint32LE(bytes, offset + 1), next: offset + 9 };
-}
-
-function readLenEncString(bytes, offset) {
-  const len = readLenEncInt(bytes, offset);
-  const start = len.next;
-  return { value: rt.utf8Decode(bytes.slice(start, start + len.value)), next: start + len.value };
-}
-
 function readPacket(reader) {
   const header = reader.readExact(4);
   if (!header) return null;
@@ -59,68 +42,65 @@ function writePacket(conn, seq, payload) {
   conn.write(rt.base64Encode(frame));
 }
 
-function parseErrorPacket(payload) {
-  const code = payload[1] | (payload[2] << 8);
-  let offset = 3;
-  let state = '';
-  if (payload[offset] === 0x23) {
-    state = rt.utf8Decode(payload.slice(offset + 1, offset + 6));
-    offset += 6;
+// Length-encoded integer: the first byte is either the value or a marker for how
+// many bytes follow it, with 0xfb standing for NULL. The cursor consumes the
+// marker, so a decode reads as a description of the packet.
+function lenenc(cur) {
+  const first = cur.byte();
+  if (first < 0xfb) return first;
+  if (first === 0xfb) return null;
+  if (first === 0xfc) return cur.uint16LE();
+  if (first === 0xfd) {
+    const three = cur.bytes(3);
+    return three[0] | (three[1] << 8) | (three[2] << 16);
   }
-  return code + (state ? ' (' + state + ')' : '') + ' ' + rt.utf8Decode(payload.slice(offset));
+  // 0xfe carries 8 bytes; the low 32 bits are enough for anything we read.
+  const low = cur.uint32LE();
+  cur.skip(4);
+  return low;
+}
+
+function lenstr(cur) {
+  const length = lenenc(cur);
+  return length === null ? null : cur.text(length);
+}
+
+function parseErrorPacket(payload) {
+  const cur = rt.createCursor(payload);
+  cur.skip(1); // the 0xff marker
+  const code = cur.uint16LE();
+  // The SQL state arrives only under CLIENT_PROTOCOL_41, prefixed by '#'.
+  const state = payload[3] === 0x23 ? cur.text(6).slice(1) : '';
+  return code + (state ? ' (' + state + ')' : '') + ' ' + cur.text(cur.remaining());
 }
 
 function parseGreeting(payload) {
-  if (payload[0] !== 10) throw new Error('unsupported MySQL protocol version ' + payload[0]);
+  const cur = rt.createCursor(payload);
+  const protocol = cur.byte();
+  if (protocol !== 10) throw new Error('unsupported MySQL protocol version ' + protocol);
 
-  let offset = 1;
-  let end = offset;
-  while (end < payload.length && payload[end] !== 0) end++;
-  const serverVersion = rt.utf8Decode(payload.slice(offset, end));
-  offset = end + 1;
-
-  const connectionId = rt.readUint32LE(payload, offset);
-  offset += 4;
-
-  const salt1 = payload.slice(offset, offset + 8);
-  offset += 8;
-  offset += 1; // filler
-
-  const capabilitiesLower = payload[offset] | (payload[offset + 1] << 8);
-  offset += 2;
-
-  let capabilities = capabilitiesLower;
-  let salt = salt1;
+  const serverVersion = cur.cstr();
+  const connectionId = cur.uint32LE();
+  // The salt comes in two halves, the second only from protocol 4.1 on.
+  let salt = cur.bytes(8);
+  cur.skip(1); // filler
+  let capabilities = cur.uint16LE();
   let authPlugin = '';
 
-  if (offset < payload.length) {
-    offset += 1; // character set
-    offset += 2; // status flags
-    const capabilitiesUpper = (payload[offset] | (payload[offset + 1] << 8)) << 16;
-    capabilities = (capabilitiesLower | capabilitiesUpper) >>> 0;
-    offset += 2;
-    const authDataLength = payload[offset];
-    offset += 1;
-    offset += 10; // reserved
-
-    const salt2Length = Math.max(13, authDataLength - 8);
-    const salt2 = payload.slice(offset, offset + salt2Length);
-    offset += salt2Length;
-    // auth-plugin-data-part-2 is NUL terminated; the salt is what precedes it.
-    while (salt2.length > 0 && salt2[salt2.length - 1] === 0) salt2.pop();
-    salt = salt1.concat(salt2);
-
-    if (offset < payload.length) {
-      let nameEnd = offset;
-      while (nameEnd < payload.length && payload[nameEnd] !== 0) nameEnd++;
-      authPlugin = rt.utf8Decode(payload.slice(offset, nameEnd));
-    }
+  if (!cur.atEnd()) {
+    cur.skip(3); // default character set and the status flags
+    capabilities |= cur.uint16LE() << 16;
+    const authDataLength = cur.byte();
+    cur.skip(10); // reserved
+    // The second half is NUL terminated, so the salt is what precedes it.
+    salt = salt.concat(rt.trimTrailingNul(cur.bytes(Math.max(13, authDataLength - 8))));
+    if (!cur.atEnd()) authPlugin = cur.cstr();
   }
 
   return {
     serverVersion: serverVersion,
     connectionId: connectionId,
-    capabilities: capabilities,
+    capabilities: capabilities >>> 0,
     salt: salt,
     authPlugin: authPlugin,
   };
@@ -141,17 +121,36 @@ function authResponse(plugin, password, salt) {
   return null;
 }
 
-// The SSLRequest packet is the first 32 bytes of the HandshakeResponse41 that
-// follows: the capabilities with CLIENT_SSL set, the packet size, the charset and
-// the reserved filler. The server sends no answer to it, which is exactly why the
-// host cannot negotiate TLS at connect time for this protocol — the request bytes
-// belong to MySQL, and the switch happens the moment they are written.
-function buildSslRequest(capabilities) {
-  const out = [];
-  rt.pushUint32LE(out, capabilities | CLIENT_SSL);
+// The 32 bytes every client leads a connection with: the capabilities it
+// actually implements, the largest packet it will assemble, the collation, and
+// the reserved filler that has to be there for the offsets after it to line up.
+function pushClientHeader(out, capabilities) {
+  rt.pushUint32LE(out, capabilities);
   rt.pushUint32LE(out, MAX_PACKET_SIZE);
   out.push(UTF8MB4_GENERAL_CI);
   for (let i = 0; i < 23; i++) out.push(0);
+}
+
+// The SSLRequest packet is exactly those 32 bytes with CLIENT_SSL set. The server
+// sends no answer to it, which is precisely why the host cannot negotiate TLS at
+// connect time for this protocol — the request bytes belong to MySQL, and the
+// switch happens the moment they are written.
+function buildSslRequest(capabilities) {
+  const out = [];
+  pushClientHeader(out, capabilities | CLIENT_SSL);
+  return out;
+}
+
+function buildHandshakeResponse(options) {
+  const out = [];
+  pushClientHeader(out, options.capabilities);
+  rt.pushCString(out, options.username);
+
+  if (options.capabilities & CLIENT_SECURE_CONNECTION) out.push(options.authResponse.length);
+  for (let i = 0; i < options.authResponse.length; i++) out.push(options.authResponse[i]);
+
+  if (options.capabilities & CLIENT_CONNECT_WITH_DB) rt.pushCString(out, options.database);
+  if (options.capabilities & CLIENT_PLUGIN_AUTH) rt.pushCString(out, options.authPlugin);
   return out;
 }
 
@@ -161,17 +160,7 @@ function buildSslRequest(capabilities) {
 function negotiateTls(conn, capabilities, config, target) {
   const mode = config.tlsMode || 'off';
   if (mode === 'off') return { seq: 1, tls: null };
-  // An older host has no in-band upgrade at all. Asking for it by name rather
-  // than raising the declared range keeps the plaintext path working for
-  // operators who have not updated bangzi yet, and fails with the one thing
-  // they can act on.
-  if (typeof conn.startTls !== 'function') {
-    throw new Error(
-      'check-mysql: tlsMode "' +
-        mode +
-        '" needs a TLS upgrade on an open connection, which this bangzi does not provide — upgrade to bangzi 1.2 or later, or set tlsMode to "off"'
-    );
-  }
+
   writePacket(conn, 1, buildSslRequest(capabilities));
 
   const options = {};
@@ -187,30 +176,7 @@ function negotiateTls(conn, capabilities, config, target) {
     if (config.tlsRootCert) options.rootPem = rt.normalizePem(config.tlsRootCert);
     options.serverName = String(config.tlsServerName || target.host);
   }
-  const info = conn.startTls(options);
-  if (!info || !info.version) throw new Error('check-mysql: TLS upgrade reported no negotiated version');
-  return { seq: 2, tls: info };
-}
-
-function buildHandshakeResponse(options) {
-  const out = [];
-  rt.pushUint32LE(out, options.capabilities);
-  rt.pushUint32LE(out, MAX_PACKET_SIZE);
-  out.push(UTF8MB4_GENERAL_CI);
-  for (let i = 0; i < 23; i++) out.push(0);
-  rt.pushCString(out, options.username);
-
-  const response = options.authResponse;
-  if (options.capabilities & CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA) {
-    out.push(response.length);
-  } else if (options.capabilities & CLIENT_SECURE_CONNECTION) {
-    out.push(response.length);
-  }
-  for (let i = 0; i < response.length; i++) out.push(response[i]);
-
-  if (options.capabilities & CLIENT_CONNECT_WITH_DB) rt.pushCString(out, options.database);
-  if (options.capabilities & CLIENT_PLUGIN_AUTH) rt.pushCString(out, options.authPlugin);
-  return out;
+  return { seq: 2, tls: rt.startTls(conn, options, 'tlsMode') };
 }
 
 // caching_sha2_password full authentication. The server asks for it when its
@@ -224,15 +190,13 @@ function requestFullAuth(conn, reader, packet, salt, config, secure) {
     writePacket(conn, packet.seq + 1, rt.utf8Encode(String(config.password || '')).concat([0]));
     return;
   }
-  if (typeof host.crypto.rsaEncrypt !== 'function') {
-    throw new Error(
-      'caching_sha2_password needs full authentication: this server would not accept the fast path, and this ' +
-        'bangzi version has no host.crypto.rsaEncrypt — upgrade bangzi to 1.2 or later, or use a ' +
-        'mysql_native_password account'
-    );
-  }
-  writePacket(conn, packet.seq + 1, [0x02]); // send the server's RSA public key
+  rt.requireHostApi(
+    typeof host.crypto.rsaEncrypt === 'function',
+    'host.crypto.rsaEncrypt',
+    'upgrade to bangzi 1.2 or later, or use a mysql_native_password account'
+  );
 
+  writePacket(conn, packet.seq + 1, [0x02]); // ask the server for its RSA public key
   const answer = readPacket(reader);
   if (!answer) throw new Error('connection closed while requesting the RSA public key');
   if (answer.payload[0] === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(answer.payload));
@@ -264,13 +228,11 @@ function authenticate(conn, reader, greeting, config, target) {
     CLIENT_PROTOCOL_41 |
     CLIENT_TRANSACTIONS |
     CLIENT_SECURE_CONNECTION |
-    CLIENT_PLUGIN_AUTH |
-    CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA;
+    CLIENT_PLUGIN_AUTH;
   if (config.database) capabilities |= CLIENT_CONNECT_WITH_DB;
 
   const negotiated = negotiateTls(conn, capabilities, config, target);
-  const secure = !!negotiated.tls;
-  if (secure) capabilities |= CLIENT_SSL;
+  if (negotiated.tls) capabilities |= CLIENT_SSL;
 
   writePacket(
     conn,
@@ -293,14 +255,11 @@ function authenticate(conn, reader, greeting, config, target) {
     if (head === 0x00) return { tls: negotiated.tls, plugin: plugin };
     if (head === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(payload));
     if (head === 0xfe) {
-      // Auth switch: the server asks for a different plugin, usually with a new salt.
-      let offset = 1;
-      let nameEnd = offset;
-      while (nameEnd < payload.length && payload[nameEnd] !== 0) nameEnd++;
-      plugin = rt.utf8Decode(payload.slice(offset, nameEnd));
-      const switched = payload.slice(nameEnd + 1);
-      while (switched.length > 0 && switched[switched.length - 1] === 0) switched.pop();
-      salt = switched;
+      // AuthSwitchRequest: a different plugin, usually with a fresh salt.
+      const cur = rt.createCursor(payload);
+      cur.skip(1);
+      plugin = cur.cstr();
+      salt = rt.trimTrailingNul(cur.bytes(cur.remaining()));
       response = authResponse(plugin, config.password, salt);
       if (response === null) throw new Error('server requested unsupported auth plugin "' + plugin + '"');
       writePacket(conn, packet.seq + 1, response);
@@ -309,7 +268,7 @@ function authenticate(conn, reader, greeting, config, target) {
     if (head === 0x01) {
       if (payload[1] === 0x03) continue; // caching_sha2 fast path succeeded, an OK packet follows
       if (payload[1] === 0x04) {
-        requestFullAuth(conn, reader, packet, salt, config, secure);
+        requestFullAuth(conn, reader, packet, salt, config, !!negotiated.tls);
         continue;
       }
       throw new Error('unexpected MySQL auth data 0x' + payload[1].toString(16));
@@ -320,15 +279,21 @@ function authenticate(conn, reader, greeting, config, target) {
 }
 
 function parseColumnName(payload) {
-  // catalog, schema, table, org_table, name
-  let offset = 0;
-  for (let i = 0; i < 4; i++) offset = readLenEncString(payload, offset).next;
-  return readLenEncString(payload, offset).value;
+  // catalog, schema, table, org_table — then the name we are after.
+  const cur = rt.createCursor(payload);
+  for (let i = 0; i < 4; i++) lenstr(cur);
+  return lenstr(cur);
+}
+
+function decodeRow(payload, columnCount) {
+  const cur = rt.createCursor(payload);
+  const row = [];
+  for (let c = 0; c < columnCount; c++) row.push(lenstr(cur));
+  return row;
 }
 
 function runQuery(conn, reader, sql, maxRows) {
-  const payload = [0x03].concat(rt.utf8Encode(sql));
-  writePacket(conn, 0, payload);
+  writePacket(conn, 0, [0x03].concat(rt.utf8Encode(sql)));
 
   const first = readPacket(reader);
   if (!first) throw new Error('no response to query');
@@ -336,7 +301,7 @@ function runQuery(conn, reader, sql, maxRows) {
   if (head === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(first.payload));
   if (head === 0x00) return { columns: [], rows: [] };
 
-  const columnCount = readLenEncInt(first.payload, 0).value;
+  const columnCount = lenenc(rt.createCursor(first.payload));
   const columns = [];
   for (let i = 0; i < columnCount; i++) {
     const column = readPacket(reader);
@@ -353,24 +318,11 @@ function runQuery(conn, reader, sql, maxRows) {
   for (;;) {
     const packet = readPacket(reader);
     if (!packet) throw new Error('truncated result set');
-    const body = packet.payload;
-    if (body[0] === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(body));
-    if (body[0] === 0xfe && body.length < 9) break;
+    // 0xfe starts an EOF packet, or a length-encoded value if the row is long.
+    if (packet.payload[0] === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(packet.payload));
+    if (packet.payload[0] === 0xfe && packet.payload.length < 9) break;
 
-    const row = [];
-    let offset = 0;
-    for (let c = 0; c < columnCount; c++) {
-      if (body[offset] === 0xfb) {
-        row.push(null);
-        offset++;
-        continue;
-      }
-      const field = readLenEncInt(body, offset);
-      offset = field.next;
-      row.push(rt.utf8Decode(body.slice(offset, offset + field.value)));
-      offset += field.value;
-    }
-    rows.push(row);
+    rows.push(decodeRow(packet.payload, columnCount));
     if (rows.length > maxRows) {
       throw new Error('query returned more than ' + maxRows + ' rows; use an aggregate or LIMIT query');
     }
