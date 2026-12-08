@@ -152,6 +152,34 @@ function rsaEncrypt(publicKeyPem, bytes, hashName) {
 }
 
 // ---------------------------------------------------------------------------
+// Host capability guards
+// ---------------------------------------------------------------------------
+
+// A plugin that needs a primitive an older bangzi does not have must say what is
+// missing and what to do about it, because the operator sees one line of failure
+// text and nothing else. The check belongs here so the wording stays the same
+// across packages; the advice belongs to the caller, which knows which account
+// type or configuration field is in reach.
+function requireHostApi(available, capability, advice) {
+  if (available) return;
+  throw new Error('this bangzi does not provide ' + capability + ' — ' + advice);
+}
+
+// Upgrade an already-open connection, which is how a protocol that negotiates
+// encryption in band gets it. `field` names the configuration option that asked
+// for the upgrade, so the message can point at the one thing to turn off.
+function startTls(conn, options, field) {
+  requireHostApi(
+    typeof conn.startTls === 'function',
+    'a TLS upgrade on an open connection',
+    'upgrade to bangzi 1.2 or later, or set ' + field + ' to "off"'
+  );
+  const info = conn.startTls(options || {});
+  if (!info || !info.version) throw new Error('TLS upgrade reported no negotiated version');
+  return info;
+}
+
+// ---------------------------------------------------------------------------
 // Integers
 // ---------------------------------------------------------------------------
 
@@ -213,6 +241,60 @@ function pushCString(out, text) {
 // escaped newline is taken as the spelling of one.
 function normalizePem(text) {
   return String(text).replace(/\\n/g, '\n');
+}
+
+// ---------------------------------------------------------------------------
+// Packet cursor
+// ---------------------------------------------------------------------------
+
+// Every one of these protocols is "read a byte, skip a filler, take n more", and
+// written out by hand that arithmetic becomes most of the file — and the place a
+// filler byte gets counted twice or skipped. One forward-only walk keeps a decode
+// readable as a description of the packet.
+//
+// Endianness stays in the method name for the reason the read helpers carry it:
+// these protocols are mixed, MySQL's packet header is little-endian while
+// PostgreSQL's row data is big-endian.
+function createCursor(bytes) {
+  let offset = 0;
+
+  function take(count) {
+    const out = bytes.slice(offset, offset + count);
+    offset += count;
+    return out;
+  }
+
+  // Endianness stays in the method name for the reason the read helpers carry
+  // it: these protocols are mixed, and a bare int32() is how a big-endian row
+  // length ends up read little-endian.
+  return {
+    remaining: function () { return bytes.length - offset; },
+    atEnd: function () { return offset >= bytes.length; },
+    skip: function (count) { offset += count; },
+    byte: function () { return bytes[offset++]; },
+    uint16LE: function () { const v = bytes[offset] | (bytes[offset + 1] << 8); offset += 2; return v; },
+    uint16BE: function () { const v = (bytes[offset] << 8) | bytes[offset + 1]; offset += 2; return v; },
+    uint32LE: function () { const v = readUint32LE(bytes, offset); offset += 4; return v; },
+    int32BE: function () { const v = readInt32BE(bytes, offset); offset += 4; return v; },
+    bytes: take,
+    text: function (count) { return utf8Decode(take(count)); },
+    // A NUL terminated string, which is how every protocol here carries a name.
+    cstr: function () {
+      let end = offset;
+      while (end < bytes.length && bytes[end] !== 0) end++;
+      const value = utf8Decode(bytes.slice(offset, end));
+      offset = end + 1;
+      return value;
+    },
+  };
+}
+
+// Trailing NUL padding shows up on auth data and on the terminator of a string
+// list, where the count that follows it is the length without the padding.
+function trimTrailingNul(bytes) {
+  const out = bytes.slice();
+  while (out.length > 0 && out[out.length - 1] === 0) out.pop();
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -470,6 +552,10 @@ module.exports = {
   normalizePem: normalizePem,
 
   createReader: createReader,
+  createCursor: createCursor,
+  trimTrailingNul: trimTrailingNul,
+  requireHostApi: requireHostApi,
+  startTls: startTls,
   parseTarget: parseTarget,
   clampTimeoutMs: clampTimeoutMs,
 

@@ -155,6 +155,70 @@ describe('createReader', () => {
   });
 });
 
+describe('createCursor', () => {
+  test('walks a packet in both endiannesses', () => {
+    // 0x0102 as LE is 0x0201, and as BE it is 0x0102: the name has to pick.
+    const cur = rt.createCursor([0x01, 0x02, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff]);
+    expect(cur.uint16LE()).toBe(0x0201);
+    expect(cur.uint16BE()).toBe(0xfeff);
+    expect(cur.int32BE()).toBe(-1);
+    expect(cur.atEnd()).toBe(true);
+    expect(cur.remaining()).toBe(0);
+  });
+
+  test('reads strings with and without a length', () => {
+    const cur = rt.createCursor(rt.utf8Encode('app\0public\0'));
+    expect(cur.cstr()).toBe('app');
+    expect(cur.cstr()).toBe('public');
+    expect(cur.cstr()).toBe('');
+  });
+
+  test('a cstr that runs to the end of the packet does not overrun', () => {
+    const cur = rt.createCursor(rt.utf8Encode('no terminator'));
+    expect(cur.cstr()).toBe('no terminator');
+    expect(cur.atEnd()).toBe(true);
+  });
+
+  test('skip, byte and text advance together', () => {
+    const cur = rt.createCursor(rt.utf8Encode('9ok-').concat([0x00, 0x20]));
+    expect(cur.byte()).toBe(0x39);
+    cur.skip(2);
+    expect(cur.text(1)).toBe('-');
+    expect(cur.bytes(2)).toEqual([0x00, 0x20]);
+    expect(cur.remaining()).toBe(0);
+  });
+});
+
+describe('trimTrailingNul', () => {
+  test('drops the padding without touching the buffer passed in', () => {
+    const bytes = [104, 101, 108, 108, 111, 0, 0];
+    expect(rt.trimTrailingNul(bytes)).toEqual([104, 101, 108, 108, 111]);
+    expect(bytes.length).toBe(7);
+  });
+});
+
+describe('capability guards', () => {
+  test('requireHostApi passes what the host has and names what it lacks', () => {
+    expect(() => rt.requireHostApi(true, 'x', 'y')).not.toThrow();
+    expect(() => rt.requireHostApi(false, 'host.crypto.rsaEncrypt', 'upgrade to bangzi 1.2')).toThrow(
+      /does not provide host\.crypto\.rsaEncrypt — upgrade to bangzi 1\.2/
+    );
+  });
+
+  test('startTls returns what the handshake negotiated', () => {
+    const conn = { startTls: (opts) => ({ version: 'TLS 1.3', cipher: 'X', verified: !opts.skipVerify }) };
+    expect(rt.startTls(conn, { skipVerify: true }, 'tlsMode')).toEqual({ version: 'TLS 1.3', cipher: 'X', verified: false });
+  });
+
+  test('startTls fails with the field the operator can turn off', () => {
+    expect(() => rt.startTls({}, {}, 'sslMode')).toThrow(/does not provide a TLS upgrade on an open connection.*set sslMode to "off"/);
+  });
+
+  test('a silent upgrade is a failure, not a plaintext pass', () => {
+    expect(() => rt.startTls({ startTls: () => null }, {}, 'tlsMode')).toThrow(/reported no negotiated version/);
+  });
+});
+
 describe('parseTarget', () => {
   test('host, host:port and URL forms', () => {
     expect(rt.parseTarget('db.example', 5432)).toEqual({ host: 'db.example', port: 5432 });
