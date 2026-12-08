@@ -16,5 +16,8 @@
     "validate": "bun run devkit/validate.js --all",
     "check:registry": "bun run scripts/check-registry.js",
     "test": "bun test"
+  },
+  "devDependencies": {
+    "@bangzi-dev/devkit": "workspace:*"
   }
 }

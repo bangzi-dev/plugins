@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "bangzi-plugins",
+      "devDependencies": {
+        "@bangzi-dev/devkit": "workspace:*",
+      },
     },
     "devkit": {
       "name": "@bangzi-dev/devkit",
