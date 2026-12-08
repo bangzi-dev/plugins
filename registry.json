@@ -17,7 +17,7 @@
     {
       "id": "check-mongodb",
       "name": "MongoDB Check",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-mongodb",

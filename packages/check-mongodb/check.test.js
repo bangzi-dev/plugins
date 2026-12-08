@@ -19,6 +19,7 @@ describe('check-mongodb', () => {
     expect(result.ok).toBe(true);
     expect(result.message).toContain('hello + ping ok');
     expect(result.message).toContain('maxWireVersion 21');
+    expect(result.message).toContain('unauthenticated');
   });
 
   test('SCRAM-SHA-256 authentication before ping', () => {

@@ -26,7 +26,7 @@ your data.
 
 | Field | Required | Notes |
 |---|---|---|
-| Username | no | Leave empty for an unauthenticated deployment |
+| Username | no | Leave empty for an unauthenticated deployment. A server started with `--auth` still answers `hello` and `ping` to a stranger, so an empty username reports up as **unauthenticated** rather than looking like a working account |
 | Password | no | Required when a username is set |
 | Authentication database | no | Defaults to `admin` |
 | Ping database | no | Database the `ping` runs against, defaults to `admin` |

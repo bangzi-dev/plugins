@@ -242,7 +242,11 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
     return {
       ok: true,
       latencyMs: host.util.now() - started,
-      message: 'hello + ping ok on ' + database + version + (config.username ? ', authenticated as ' + config.username : ''),
+      // A mongod started with --auth still answers hello and ping with no
+      // credentials, so an up on its own cannot tell the operator that the
+      // account worked. Say which of the two cases this is.
+      message:
+        'hello + ping ok on ' + database + version + (config.username ? ', authenticated as ' + config.username : ', unauthenticated'),
     };
   } finally {
     conn.close();
