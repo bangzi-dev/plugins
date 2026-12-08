@@ -11,6 +11,12 @@ const rt = require('@bangzi-dev/plugin-runtime');
 const DEFAULT_PORT = 5432;
 const PROTOCOL_VERSION = 196608; // 3.0
 
+// AuthenticationOk is followed by one ParameterStatus per runtime setting the
+// server reports — a dozen or more on a default PostgreSQL 17 — then the key
+// data and ReadyForQuery, so the startup phase has to be budgeted for far more
+// than the three or four authentication messages themselves.
+const MAX_AUTH_MESSAGES = 128;
+
 // The wire integers are big-endian, unlike the MySQL and MongoDB protocols.
 function readUint16LE(bytes, offset) {
   return bytes[offset] | (bytes[offset + 1] << 8);
@@ -99,7 +105,7 @@ function authenticate(conn, reader, config) {
 
   sendStartup(conn, user, database);
 
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < MAX_AUTH_MESSAGES; round++) {
     const message = readMessage(reader);
     if (!message) throw new Error('connection closed during authentication');
 
@@ -156,7 +162,7 @@ function authenticate(conn, reader, config) {
     }
     throw new Error('unsupported PostgreSQL authentication method ' + code);
   }
-  throw new Error('PostgreSQL authentication did not converge');
+  throw new Error('PostgreSQL authentication did not converge after ' + MAX_AUTH_MESSAGES + ' messages');
 }
 
 function parseRowDescription(body) {

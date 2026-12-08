@@ -227,6 +227,13 @@ function pgServer(options) {
   let state = 'startup';
 
   function ready() {
+    // A real server reports one ParameterStatus per runtime setting it wants the
+    // client to know — a default PostgreSQL 17 sends about a dozen here. Emitting
+    // a single one hides how many messages the startup phase really is.
+    const params = opts.paramStatusCount || 12;
+    for (let i = 0; i < params; i++) {
+      ctl.push(pgMessage('S', Buffer.concat([cstring('bangzi_param_' + i), cstring(String(i))])));
+    }
     ctl.push(pgMessage('S', Buffer.concat([cstring('server_version'), cstring('16.2')])));
     ctl.push(pgMessage('K', Buffer.concat([int32BE(1), int32BE(2)])));
     ctl.push(pgMessage('Z', Buffer.from('I')));
