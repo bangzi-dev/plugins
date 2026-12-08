@@ -69,7 +69,7 @@
     {
       "id": "dingtalk",
       "name": "DingTalk Group Robot (钉钉群机器人)",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-dingtalk",
