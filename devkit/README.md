@@ -20,7 +20,7 @@ Plugin development kit for Bangzi.
 ## Workflow
 
 1. Write the plugin: `package.json`, `manifest.json`, `index.js`, `README.md`.
-2. Run `node devkit/validate.js packages/<id>` (or `bun run validate` from the
+2. Run `bunx bangzi-plugin-validate packages/<id>` (or `bun run validate` from the
    repo root) — this is the same check CI runs.
 3. Unit-test `index.js` against `mock-host.js` with `bun test`.
 4. Load the plugin into a real Bangzi instance and use the channel's "send
@@ -86,8 +86,8 @@ implementation must do the same.
 ## validate.js
 
 ```
-node devkit/validate.js --all
-node devkit/validate.js packages/dingtalk packages/feishu
+bunx bangzi-plugin-validate --all
+bunx bangzi-plugin-validate packages/dingtalk packages/feishu
 ```
 
 It checks:

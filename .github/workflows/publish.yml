@@ -50,7 +50,7 @@ jobs:
       - name: Validate the changed package
         env:
           PLUGIN_ID: ${{ steps.pkg.outputs.id }}
-        run: bun run devkit/validate.js "packages/$PLUGIN_ID"
+        run: bunx bangzi-plugin-validate "packages/$PLUGIN_ID"
 
       - name: Verify the tag version matches package.json and manifest.json
         env:

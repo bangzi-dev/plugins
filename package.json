@@ -13,7 +13,7 @@
     "packages/*"
   ],
   "scripts": {
-    "validate": "bun run devkit/validate.js --all",
+    "validate": "bunx bangzi-plugin-validate --all",
     "check:registry": "bun run scripts/check-registry.js",
     "test": "bun test"
   },
