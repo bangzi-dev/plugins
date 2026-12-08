@@ -77,11 +77,17 @@ as EOF (`null`). A fake server therefore has to push a whole response at once.
 
 ### Crypto byte semantics
 
-`host.crypto.*` treats its input as a **byte string**: every UTF-16 code unit
-contributes its low byte. That is what protocol code needs in order to hash or
-sign arbitrary binary data. Text that should be hashed as UTF-8 must be encoded
-first. The mock implements this with Node's `latin1` encoding, and the host
-implementation must do the same.
+`host.crypto.*` treats its input as a **byte string**: one UTF-16 code unit per
+byte, which is what protocol code needs in order to hash or sign arbitrary
+binary data — the output of `base64decode` goes straight in. A code unit above
+255 has no byte to stand for, so the host refuses the input rather than digesting
+bytes the plugin never passed, and the mock refuses it too. Text that should be
+hashed as UTF-8 must be encoded first.
+
+`host.crypto.randomBytes(n)` returns `n` bytes (1..1024) from the host
+randomness source, base64 by default or hex on request. The sandbox carries no
+entropy of its own and `Math.random` is neither unpredictable nor seeded per
+process, so a protocol nonce or salt has to come from here.
 
 ## validate.js
 
@@ -95,7 +101,7 @@ It checks:
 - manifest field rules (`id`, `name`, `version`, `hostApiVersion`, `kind`,
   `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`,
   `icon`)
-- `hostApiVersion` accepts host API `1.0.0`
+- `hostApiVersion` accepts host API `1.1.0`
 - `package.json` version equals manifest version, official scope naming
 - zero runtime dependencies
 - the `files` whitelist (the four plugin files plus one icon, or theme assets)

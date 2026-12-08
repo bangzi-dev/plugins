@@ -9,13 +9,18 @@
 // Everything the mock does beyond the documented contract (recording requests,
 // scripted responses, fake TCP servers) is test scaffolding.
 //
-// The crypto helpers use byte-string semantics: every UTF-16 code unit of the
-// input contributes its low byte, which is what protocol code needs in order
-// to hash or sign arbitrary binary data.
+// The crypto helpers use byte-string semantics: one UTF-16 code unit per byte,
+// which is what protocol code needs in order to hash or sign arbitrary binary
+// data. A code unit above 255 has no byte to stand for, so the host refuses the
+// input rather than hashing something else; the mock refuses it too, otherwise a
+// plugin would pass here and fail on load.
 
 const nodeCrypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+
+/** Mirror of the host's cap on one crypto.randomBytes call. */
+const MAX_RANDOM_BYTES = 1024;
 
 function toBuffer(value) {
   if (Buffer.isBuffer(value)) return value;
@@ -25,11 +30,22 @@ function toBuffer(value) {
 }
 
 function byteString(value) {
-  return Buffer.from(String(value), 'latin1');
+  const s = String(value);
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) > 0xff) {
+      throw new Error('mock host: input is not a byte string: code unit U+' +
+        s.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0') + ' is above 255');
+    }
+  }
+  return Buffer.from(s, 'latin1');
 }
 
 function digestToString(buf, encoding) {
-  return buf.toString(encoding === 'hex' ? 'hex' : 'base64');
+  const enc = encoding === undefined || encoding === null || encoding === '' ? 'base64' : String(encoding).toLowerCase();
+  if (enc !== 'base64' && enc !== 'hex') {
+    throw new Error('mock host: unsupported encoding "' + encoding + '"');
+  }
+  return buf.toString(enc);
 }
 
 function hostnameOf(url) {
@@ -105,6 +121,16 @@ function createCrypto() {
     },
     sha1(message, encoding) {
       return digestToString(nodeCrypto.createHash('sha1').update(byteString(message)).digest(), encoding);
+    },
+    md5(message, encoding) {
+      return digestToString(nodeCrypto.createHash('md5').update(byteString(message)).digest(), encoding);
+    },
+    randomBytes(n, encoding) {
+      const want = Number(n);
+      if (!Number.isInteger(want) || want < 1 || want > MAX_RANDOM_BYTES) {
+        throw new Error('mock host: random length must be between 1 and ' + MAX_RANDOM_BYTES + ' bytes, got ' + n);
+      }
+      return digestToString(nodeCrypto.randomBytes(want), encoding);
     },
     base64encode(s) {
       return byteString(s).toString('base64');

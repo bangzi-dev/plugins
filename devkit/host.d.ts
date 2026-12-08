@@ -34,15 +34,28 @@ interface HostHttp {
 
 interface HostCrypto {
   /**
-   * HMAC-SHA256. `key` and `message` are byte strings: the host hashes the low
-   * byte of every UTF-16 code unit, so protocol code can sign arbitrary
-   * binary data. Convert text with a UTF-8 encoder first.
+   * HMAC-SHA256. `key` and `message` are byte strings: one UTF-16 code unit per
+   * byte, so protocol code can sign arbitrary binary data — the output of
+   * `base64decode` goes straight in. A code unit above 255 has no byte to stand
+   * for and is refused, so convert text with a UTF-8 encoder first.
    */
   hmacSha256(key: string, message: string, encoding?: HostEncoding): string;
   /** SHA-256 over a byte string; see `hmacSha256` for the byte semantics. */
   sha256(message: string, encoding?: HostEncoding): string;
   /** SHA-1 over a byte string. Only for legacy protocols (MySQL native auth). */
   sha1(message: string, encoding?: HostEncoding): string;
+  /**
+   * MD5 over a byte string. Only for legacy protocols (PostgreSQL md5 auth).
+   * Broken as a hash: never sign anything with it.
+   */
+  md5(message: string, encoding?: HostEncoding): string;
+  /**
+   * `n` bytes from the host randomness source, 1..1024, rendered like a digest.
+   * The sandbox has no entropy of its own and `Math.random` is neither
+   * unpredictable nor seeded per process, so a nonce or salt built from it is
+   * not one.
+   */
+  randomBytes(n: number, encoding?: HostEncoding): string;
   /** Base64 of the bytes of a byte string. */
   base64encode(s: string): string;
   /** Decodes base64 into a byte string (one code unit per byte). */

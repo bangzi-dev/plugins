@@ -268,7 +268,7 @@ describe('devkit validate', () => {
         },
       })
     );
-    expect(report.errors.join(' ')).toMatch(/does not accept host API 1.0.0/);
+    expect(report.errors.join(' ')).toMatch(/does not accept host API \d+\.\d+\.\d+/);
   });
 
   test('a theme must not declare entry, configSchema or permissions', () => {
@@ -316,6 +316,30 @@ describe('devkit mock host', () => {
     );
     expect(host.crypto.base64decode(host.crypto.base64encode('\u00ff'))).toBe('\u00ff');
     expect(host.crypto.urlEncode('a b&c')).toBe('a%20b%26c');
+    // A code unit above 255 has no byte to stand for, and the host refuses it
+    // rather than digesting something the plugin never passed. A mock that
+    // truncated instead would let a plugin pass here and fail on load.
+    expect(() => host.crypto.sha256('price: 5€', 'hex')).toThrow();
+    expect(() => host.crypto.hmacSha256('k', 'price: 5€', 'hex')).toThrow();
+  });
+
+  test('md5 and randomBytes follow the host contract', () => {
+    const host = createMockHost({});
+    expect(host.crypto.md5('abc', 'hex')).toBe('900150983cd24fb0d6963f7d28e17f72');
+    expect(host.crypto.md5('', 'hex')).toBe('d41d8cd98f00b204e9800998ecf8427e');
+    expect(Buffer.from(host.crypto.md5('abc'), 'base64').toString('hex')).toBe('900150983cd24fb0d6963f7d28e17f72');
+
+    const first = host.crypto.randomBytes(16, 'hex');
+    expect(first).toHaveLength(32);
+    expect(first).not.toBe(host.crypto.randomBytes(16, 'hex'));
+    // Base64 is the default, and 12 bytes are exactly 16 characters.
+    expect(host.crypto.randomBytes(12)).toHaveLength(16);
+    // A nonce goes straight into a protocol field, so it has to stay inside the
+    // base64 alphabet: printable, and never a comma or a colon.
+    expect(host.crypto.randomBytes(24, 'base64')).toMatch(/^[A-Za-z0-9+/=]+$/);
+    expect(() => host.crypto.randomBytes(0)).toThrow();
+    expect(() => host.crypto.randomBytes(1025)).toThrow();
+    expect(() => host.crypto.sha1('abc', 'rot13')).toThrow();
   });
 
   test('kv and config are namespaced and JSON round-tripped', () => {
