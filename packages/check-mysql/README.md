@@ -67,3 +67,9 @@ server's cache so the second check takes the fast path.
   `CLIENT_CONNECT_ATTRS`.
 - `permissions.network` is empty on purpose: the plugin dials the target you
   configured, it does not call any fixed third-party host.
+
+## Development
+
+`index.js` is generated from `plugin.js` by `bun run build check-mysql` and is not
+committed, and `check.test.js` loads that artifact — so build before
+`bun test check-mysql`.

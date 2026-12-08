@@ -1,10 +1,16 @@
 'use strict';
 
-// Fake servers used by the check-plugin tests.
+// Protocol test doubles for check plugins.
 //
-// Each builder returns a handler for `createMockHost({net: {routes}})`. They
-// replay real server byte sequences (handshake, auth exchange, result set) so
-// the plugins are exercised against the wire format, not a stub.
+// Each builder returns a handler for `createMockHost({net: {routes}})`, so a
+// plugin's `host.net.connect` lands on a real in-process socket and both sides
+// exchange real bytes — the only fiction is that the peer is not a database.
+//
+// A double is a claim about the wire format, and a claim the plugin itself made
+// proves nothing: the PostgreSQL fake once sent a single ParameterStatus because
+// the plugin assumed that was all there is, and both agreed right past a server
+// that sends a dozen. Where this file disagrees with a running server, the
+// server is right — mirror what you capture, do not mirror the plugin.
 
 const nodeCrypto = require('node:crypto');
 

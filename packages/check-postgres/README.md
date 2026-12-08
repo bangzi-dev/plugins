@@ -69,3 +69,9 @@ for more than 100000 iterations is rejected rather than stalling the worker.
   a deadline, and closes it when the check returns.
 - `permissions.network` is empty on purpose: the plugin dials the target you
   configured, it does not call any fixed third-party host.
+
+## Development
+
+`index.js` is generated from `plugin.js` by `bun run build check-postgres` and is not
+committed, and `check.test.js` loads that artifact — so build before
+`bun test check-postgres`.
