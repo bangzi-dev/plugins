@@ -4,7 +4,7 @@ const { test, expect, describe } = require('bun:test');
 const nodeCrypto = require('node:crypto');
 const path = require('node:path');
 
-const { createMockHost, loadPlugin } = require('../devkit/mock-host');
+const { createMockHost, loadPlugin } = require('@bangzi-dev/devkit/mock-host');
 
 const PACKAGES = path.join(__dirname, '..', 'packages');
 const NOW = 1700000000000;

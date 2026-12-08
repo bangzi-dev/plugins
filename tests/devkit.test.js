@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const nodeCrypto = require('node:crypto');
 
-const { createMockHost, hostAllowed } = require('../devkit/mock-host');
-const { validateDir, satisfies, coversEntry } = require('../devkit/validate');
+const { createMockHost, hostAllowed } = require('@bangzi-dev/devkit/mock-host');
+const { validateDir, satisfies, coversEntry } = require('@bangzi-dev/devkit/validate');
 
 const PACKAGES = path.join(__dirname, '..', 'packages');
 
