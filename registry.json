@@ -30,7 +30,7 @@
     {
       "id": "check-mysql",
       "name": "MySQL / MariaDB Check",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "Check a MySQL or MariaDB server over the native protocol: authenticate, run a query and optionally assert on the result",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-mysql",
@@ -43,7 +43,7 @@
     {
       "id": "check-postgres",
       "name": "PostgreSQL Check",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "Check a PostgreSQL server over the native protocol: startup, cleartext/MD5/SCRAM-SHA-256 authentication, simple query and optional assertion",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-postgres",
