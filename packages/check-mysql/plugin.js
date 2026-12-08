@@ -3,11 +3,12 @@
 // Implements the parts of the client/server protocol a monitor needs, on top of
 // the handle returned by host.net.connect: handshake parsing, authentication
 // (mysql_native_password and the caching_sha2_password fast path), COM_QUERY and
-// text result sets. Binary helpers are duplicated on purpose — every plugin
-// package has to be a self-contained single file.
+// text result sets. Byte, reader and assertion helpers come from
+// @bangzi-dev/plugin-runtime, which scripts/build.js inlines into index.js.
+
+const rt = require('@bangzi-dev/plugin-runtime');
 
 const DEFAULT_PORT = 3306;
-const MAX_ROWS_LIMIT = 1000;
 
 // Only the capabilities this plugin actually implements are advertised.
 const CLIENT_LONG_PASSWORD = 0x00000001;
@@ -19,195 +20,7 @@ const CLIENT_SECURE_CONNECTION = 0x00008000;
 const CLIENT_PLUGIN_AUTH = 0x00080000;
 const CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA = 0x00200000;
 
-const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const HEX_ALPHABET = '0123456789abcdef';
-
-function b64Decode(text) {
-  const out = [];
-  let acc = 0;
-  let bits = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (c === '=' || c === '\n' || c === '\r') continue;
-    const index = B64_ALPHABET.indexOf(c);
-    if (index < 0) continue;
-    acc = (acc << 6) | index;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      out.push((acc >>> bits) & 0xff);
-    }
-  }
-  return out;
-}
-
-function b64Encode(bytes) {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i];
-    const b1 = i + 1 < bytes.length ? bytes[i + 1] : undefined;
-    const b2 = i + 2 < bytes.length ? bytes[i + 2] : undefined;
-    out += B64_ALPHABET.charAt(b0 >> 2);
-    out += B64_ALPHABET.charAt(((b0 & 3) << 4) | ((b1 === undefined ? 0 : b1) >> 4));
-    out += b1 === undefined ? '=' : B64_ALPHABET.charAt(((b1 & 15) << 2) | ((b2 === undefined ? 0 : b2) >> 6));
-    out += b2 === undefined ? '=' : B64_ALPHABET.charAt(b2 & 63);
-  }
-  return out;
-}
-
-function utf8Encode(text) {
-  const out = [];
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c < 0x80) {
-      out.push(c);
-    } else if (c < 0x800) {
-      out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
-    } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) {
-      const low = text.charCodeAt(i + 1);
-      i++;
-      const cp = 0x10000 + ((c - 0xd800) << 10) + (low - 0xdc00);
-      out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    } else {
-      out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
-    }
-  }
-  return out;
-}
-
-function utf8Decode(bytes) {
-  let out = '';
-  let i = 0;
-  while (i < bytes.length) {
-    const b = bytes[i++];
-    if (b < 0x80) {
-      out += String.fromCharCode(b);
-    } else if (b < 0xe0) {
-      out += String.fromCharCode(((b & 0x1f) << 6) | (bytes[i++] & 0x3f));
-    } else if (b < 0xf0) {
-      out += String.fromCharCode(((b & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f));
-    } else {
-      const cp = ((b & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
-      const shifted = cp - 0x10000;
-      out += String.fromCharCode(0xd800 + (shifted >> 10), 0xdc00 + (shifted & 0x3ff));
-    }
-  }
-  return out;
-}
-
-// host.crypto hashes byte strings, so binary data becomes one code unit per byte.
-function byteString(bytes) {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
-  return out;
-}
-
-function hexDecode(hex) {
-  const out = [];
-  for (let i = 0; i + 1 < hex.length; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
-  return out;
-}
-
-function hexEncode(bytes) {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) out += HEX_ALPHABET.charAt(bytes[i] >> 4) + HEX_ALPHABET.charAt(bytes[i] & 15);
-  return out;
-}
-
-function xorBytes(a, b) {
-  const out = [];
-  for (let i = 0; i < a.length; i++) out.push(a[i] ^ (i < b.length ? b[i] : 0));
-  return out;
-}
-
-function sha1Bytes(value) {
-  return hexDecode(host.crypto.sha1(value, 'hex'));
-}
-
-function sha256Bytes(value) {
-  return hexDecode(host.crypto.sha256(value, 'hex'));
-}
-
-function createReader(conn) {
-  let buffer = [];
-  let offset = 0;
-  let eof = false;
-
-  function fill(n) {
-    while (buffer.length - offset < n && !eof) {
-      const chunk = conn.read(n - (buffer.length - offset));
-      if (chunk === null || chunk === undefined) {
-        eof = true;
-        break;
-      }
-      const bytes = b64Decode(chunk);
-      if (bytes.length === 0) {
-        eof = true;
-        break;
-      }
-      buffer = buffer.slice(offset).concat(bytes);
-      offset = 0;
-    }
-    return buffer.length - offset >= n;
-  }
-
-  return {
-    readExact: function (n) {
-      if (n === 0) return [];
-      if (!fill(n)) return null;
-      const out = buffer.slice(offset, offset + n);
-      offset += n;
-      if (offset === buffer.length) {
-        buffer = [];
-        offset = 0;
-      }
-      return out;
-    },
-  };
-}
-
-function parseTarget(target, defaultPort) {
-  let text = String(target || '').trim();
-  const scheme = text.indexOf('://');
-  if (scheme >= 0) text = text.slice(scheme + 3);
-  const slash = text.indexOf('/');
-  if (slash >= 0) text = text.slice(0, slash);
-  const at = text.lastIndexOf('@');
-  if (at >= 0) text = text.slice(at + 1);
-
-  let host = text;
-  let port = defaultPort;
-  if (text.charAt(0) === '[') {
-    const end = text.indexOf(']');
-    if (end < 0) throw new Error('malformed IPv6 target: ' + target);
-    host = text.slice(1, end);
-    if (text.charAt(end + 1) === ':') port = parseInt(text.slice(end + 2), 10);
-  } else {
-    const colon = text.lastIndexOf(':');
-    if (colon >= 0) {
-      host = text.slice(0, colon);
-      port = parseInt(text.slice(colon + 1), 10);
-    }
-  }
-  if (!host) throw new Error('target host is empty');
-  if (!(port > 0 && port < 65536)) throw new Error('invalid target port in "' + target + '"');
-  return { host: host, port: port };
-}
-
-function readUint32(bytes, offset) {
-  return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
-}
-
-function pushUint32(out, value) {
-  out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
-}
-
-function pushNulString(out, text) {
-  const bytes = utf8Encode(text);
-  for (let i = 0; i < bytes.length; i++) out.push(bytes[i]);
-  out.push(0);
-}
-
+// Packet framing is little-endian, and the length header is only 24 bits wide.
 function readLenEncInt(bytes, offset) {
   const first = bytes[offset];
   if (first < 0xfb) return { value: first, next: offset + 1 };
@@ -217,13 +30,13 @@ function readLenEncInt(bytes, offset) {
     return { value: bytes[offset + 1] | (bytes[offset + 2] << 8) | (bytes[offset + 3] << 16), next: offset + 4 };
   }
   // 0xfe carries 8 bytes; the low 32 bits are enough for anything we read.
-  return { value: readUint32(bytes, offset + 1), next: offset + 9 };
+  return { value: rt.readUint32LE(bytes, offset + 1), next: offset + 9 };
 }
 
 function readLenEncString(bytes, offset) {
   const len = readLenEncInt(bytes, offset);
   const start = len.next;
-  return { value: utf8Decode(bytes.slice(start, start + len.value)), next: start + len.value };
+  return { value: rt.utf8Decode(bytes.slice(start, start + len.value)), next: start + len.value };
 }
 
 function readPacket(reader) {
@@ -238,7 +51,7 @@ function readPacket(reader) {
 function writePacket(conn, seq, payload) {
   const frame = [payload.length & 0xff, (payload.length >> 8) & 0xff, (payload.length >> 16) & 0xff, seq & 0xff];
   for (let i = 0; i < payload.length; i++) frame.push(payload[i]);
-  conn.write(b64Encode(frame));
+  conn.write(rt.base64Encode(frame));
 }
 
 function parseErrorPacket(payload) {
@@ -246,10 +59,10 @@ function parseErrorPacket(payload) {
   let offset = 3;
   let state = '';
   if (payload[offset] === 0x23) {
-    state = utf8Decode(payload.slice(offset + 1, offset + 6));
+    state = rt.utf8Decode(payload.slice(offset + 1, offset + 6));
     offset += 6;
   }
-  return code + (state ? ' (' + state + ')' : '') + ' ' + utf8Decode(payload.slice(offset));
+  return code + (state ? ' (' + state + ')' : '') + ' ' + rt.utf8Decode(payload.slice(offset));
 }
 
 function parseGreeting(payload) {
@@ -258,10 +71,10 @@ function parseGreeting(payload) {
   let offset = 1;
   let end = offset;
   while (end < payload.length && payload[end] !== 0) end++;
-  const serverVersion = utf8Decode(payload.slice(offset, end));
+  const serverVersion = rt.utf8Decode(payload.slice(offset, end));
   offset = end + 1;
 
-  const connectionId = readUint32(payload, offset);
+  const connectionId = rt.readUint32LE(payload, offset);
   offset += 4;
 
   const salt1 = payload.slice(offset, offset + 8);
@@ -295,7 +108,7 @@ function parseGreeting(payload) {
     if (offset < payload.length) {
       let nameEnd = offset;
       while (nameEnd < payload.length && payload[nameEnd] !== 0) nameEnd++;
-      authPlugin = utf8Decode(payload.slice(offset, nameEnd));
+      authPlugin = rt.utf8Decode(payload.slice(offset, nameEnd));
     }
   }
 
@@ -311,25 +124,25 @@ function parseGreeting(payload) {
 function authResponse(plugin, password, salt) {
   if (!password) return [];
   if (plugin === 'mysql_native_password') {
-    const stage1 = sha1Bytes(byteString(utf8Encode(password)));
-    const stage2 = sha1Bytes(byteString(stage1));
-    return xorBytes(stage1, sha1Bytes(byteString(salt.concat(stage2))));
+    const stage1 = rt.sha1Bytes(rt.byteString(rt.utf8Encode(password)));
+    const stage2 = rt.sha1Bytes(rt.byteString(stage1));
+    return rt.xorBytes(stage1, rt.sha1Bytes(rt.byteString(salt.concat(stage2))));
   }
   if (plugin === 'caching_sha2_password') {
-    const first = sha256Bytes(byteString(utf8Encode(password)));
-    const second = sha256Bytes(byteString(first));
-    return xorBytes(first, sha256Bytes(byteString(second.concat(salt))));
+    const first = rt.sha256Bytes(rt.byteString(rt.utf8Encode(password)));
+    const second = rt.sha256Bytes(rt.byteString(first));
+    return rt.xorBytes(first, rt.sha256Bytes(rt.byteString(second.concat(salt))));
   }
   return null;
 }
 
 function buildHandshakeResponse(options) {
   const out = [];
-  pushUint32(out, options.capabilities);
-  pushUint32(out, 0x01000000); // max packet size, 16 MiB
+  rt.pushUint32LE(out, options.capabilities);
+  rt.pushUint32LE(out, 0x01000000); // max packet size, 16 MiB
   out.push(45); // utf8mb4_general_ci
   for (let i = 0; i < 23; i++) out.push(0);
-  pushNulString(out, options.username);
+  rt.pushCString(out, options.username);
 
   const response = options.authResponse;
   if (options.capabilities & CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA) {
@@ -339,8 +152,8 @@ function buildHandshakeResponse(options) {
   }
   for (let i = 0; i < response.length; i++) out.push(response[i]);
 
-  if (options.capabilities & CLIENT_CONNECT_WITH_DB) pushNulString(out, options.database);
-  if (options.capabilities & CLIENT_PLUGIN_AUTH) pushNulString(out, options.authPlugin);
+  if (options.capabilities & CLIENT_CONNECT_WITH_DB) rt.pushCString(out, options.database);
+  if (options.capabilities & CLIENT_PLUGIN_AUTH) rt.pushCString(out, options.authPlugin);
   return out;
 }
 
@@ -386,7 +199,7 @@ function authenticate(conn, reader, greeting, config) {
       let offset = 1;
       let nameEnd = offset;
       while (nameEnd < payload.length && payload[nameEnd] !== 0) nameEnd++;
-      plugin = utf8Decode(payload.slice(offset, nameEnd));
+      plugin = rt.utf8Decode(payload.slice(offset, nameEnd));
       const switched = payload.slice(nameEnd + 1);
       while (switched.length > 0 && switched[switched.length - 1] === 0) switched.pop();
       salt = switched;
@@ -416,7 +229,7 @@ function parseColumnName(payload) {
 }
 
 function runQuery(conn, reader, sql, maxRows) {
-  const payload = [0x03].concat(utf8Encode(sql));
+  const payload = [0x03].concat(rt.utf8Encode(sql));
   writePacket(conn, 0, payload);
 
   const first = readPacket(reader);
@@ -456,7 +269,7 @@ function runQuery(conn, reader, sql, maxRows) {
       }
       const field = readLenEncInt(body, offset);
       offset = field.next;
-      row.push(utf8Decode(body.slice(offset, offset + field.value)));
+      row.push(rt.utf8Decode(body.slice(offset, offset + field.value)));
       offset += field.value;
     }
     rows.push(row);
@@ -467,75 +280,20 @@ function runQuery(conn, reader, sql, maxRows) {
   return { columns: columns, rows: rows };
 }
 
-function compare(actual, operator, expected) {
-  const text = actual === null || actual === undefined ? '' : String(actual);
-  switch (operator) {
-    case 'eq':
-      return text === expected;
-    case 'ne':
-      return text !== expected;
-    case 'contains':
-      return text.indexOf(expected) >= 0;
-    case 'notEmpty':
-      return text !== '';
-    case 'empty':
-      return text === '';
-    default:
-      break;
-  }
-  const left = Number(text);
-  const right = Number(expected);
-  if (isNaN(left) || isNaN(right)) {
-    throw new Error('operator "' + operator + '" needs numeric values, got "' + text + '" and "' + expected + '"');
-  }
-  if (operator === 'gt') return left > right;
-  if (operator === 'gte') return left >= right;
-  if (operator === 'lt') return left < right;
-  if (operator === 'lte') return left <= right;
-  throw new Error('unknown comparison operator "' + operator + '"');
-}
-
-function evaluateAssertion(config, result) {
-  if (result.rows.length === 0) return { ok: false, detail: 'query returned no rows' };
-
-  const row = result.rows[0];
-  let index = 0;
-  const wanted = config.expectColumn === undefined || config.expectColumn === '' ? '0' : String(config.expectColumn);
-  if (String(Number(wanted)) === wanted) {
-    index = Number(wanted);
-  } else {
-    index = result.columns.indexOf(wanted);
-    if (index < 0) {
-      return { ok: false, detail: 'column "' + wanted + '" not in result (' + result.columns.join(', ') + ')' };
-    }
-  }
-  if (index >= row.length) return { ok: false, detail: 'column index ' + index + ' is out of range' };
-
-  const operator = config.expectOperator ? String(config.expectOperator) : 'eq';
-  const expected = config.expectValue === undefined || config.expectValue === null ? '' : String(config.expectValue);
-  const actual = row[index];
-  const ok = compare(actual, operator, expected);
-  const shown = actual === null || actual === undefined ? 'NULL' : String(actual);
-  return {
-    ok: ok,
-    detail: 'column ' + wanted + ' = ' + shown + ' (expected ' + operator + ' ' + (expected === '' ? '""' : expected) + ')',
-  };
-}
-
 function check(ctx) {
   const started = host.util.now();
   const config = (ctx && ctx.config) || {};
-  const target = parseTarget(ctx.target, DEFAULT_PORT);
-  const timeoutMs = Math.min(ctx.timeoutMs || 10000, 30000);
+  const target = rt.parseTarget(ctx.target, DEFAULT_PORT);
+  const timeoutMs = rt.clampTimeoutMs(ctx);
   const mode = config.mode === 'assert' ? 'assert' : 'liveness';
-  const maxRows = Math.min(Number(config.maxRows) || 10, MAX_ROWS_LIMIT);
+  const maxRows = Math.min(Number(config.maxRows) || 10, rt.MAX_ROWS_LIMIT);
 
   if (!config.username) throw new Error('check-mysql: username is required');
   if (mode === 'assert' && !config.query) throw new Error('check-mysql: query is required in assert mode');
 
   const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
   try {
-    const reader = createReader(conn);
+    const reader = rt.createReader(conn);
     const greetingPacket = readPacket(reader);
     if (!greetingPacket) throw new Error('no MySQL handshake received');
     const greeting = parseGreeting(greetingPacket.payload);
@@ -565,7 +323,7 @@ function check(ctx) {
       };
     }
 
-    const verdict = evaluateAssertion(config, result);
+    const verdict = rt.evaluateAssertion(config, result);
     return {
       ok: verdict.ok,
       latencyMs: host.util.now() - started,

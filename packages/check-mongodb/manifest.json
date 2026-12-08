@@ -1,8 +1,8 @@
 {
   "id": "check-mongodb",
   "name": "MongoDB Check",
-  "version": "1.0.0",
-  "hostApiVersion": "^1.0.0",
+  "version": "1.1.0",
+  "hostApiVersion": "^1.1.0",
   "kind": "check",
   "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
   "author": "bangzi-dev",

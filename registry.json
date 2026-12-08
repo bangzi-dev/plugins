@@ -17,20 +17,20 @@
     {
       "id": "check-mongodb",
       "name": "MongoDB Check",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-mongodb",
       "source": "official",
       "kind": "check",
-      "hostApiVersion": "^1.0.0",
+      "hostApiVersion": "^1.1.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
       "icon": "packages/check-mongodb/logo.svg"
     },
     {
       "id": "check-mysql",
       "name": "MySQL / MariaDB Check",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Check a MySQL or MariaDB server over the native protocol: authenticate, run a query and optionally assert on the result",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-mysql",
@@ -56,7 +56,7 @@
     {
       "id": "check-redis",
       "name": "Redis Check",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Check a Redis server over RESP: optional AUTH (including the ACL user form), PING and an optional assertion command",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-redis",
