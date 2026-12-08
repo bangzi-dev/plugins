@@ -1,7 +1,7 @@
 {
   "id": "email",
   "name": "Email (HTTP mail API)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Send uptime alerts by email through an HTTP mail API (Resend by default) instead of raw SMTP",

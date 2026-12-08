@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-telegram",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bangzi notifier plugin for the Telegram Bot API",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

@@ -1,7 +1,7 @@
 {
   "id": "bark",
   "name": "Bark Push",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",

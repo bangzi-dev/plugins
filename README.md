@@ -81,6 +81,17 @@ a `require()` of the shared runtime.
 Check plugins export `check(ctx)` and return `{ok, latencyMs, message}`; themes
 ship assets only (no JS, no entry, no permissions).
 
+**A failure the operator reads is text this repository wrote.** A host call that
+cannot complete throws a goja `GoError`, and an uncaught one is stored with the
+worker's own frame — `GoError: host: POST <url>: … at github.com/…worker…(native)`
+— which for the webhook channels also quotes the credential that rides in the URL.
+Each notifier therefore catches its single call and rethrows a sentence of its own:
+`<id>: could not reach <host>: <reason>`, where the reason is what follows Go's
+`Post "..."` wrapper. The four-line helper is duplicated per entry on purpose:
+pulling [`runtime/`](runtime/) into a notifier to share it grew `bark/index.js`
+from 3.5 KB to 18.6 KB, because that package ends in an object export and nothing
+in it can be tree-shaken.
+
 ## Working on this repository
 
 ```bash

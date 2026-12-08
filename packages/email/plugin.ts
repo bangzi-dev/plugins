@@ -86,6 +86,16 @@ function buildText(event: BangziEvent): string {
   return lines.join('\n') + '\n';
 }
 
+// A failed host call arrives as a GoError: its stack is the worker's internals and its
+// message quotes the URL and the reason. Keep the reason, drop the frames. The endpoint
+// is safe to name here because the API key travels in a header, not the URL.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  const message = String(failure.message || cause).split('\n')[0];
+  const at = message.indexOf('": ');
+  return at === -1 ? message : message.slice(at + 3);
+}
+
 function send(event: BangziEvent, config: EmailConfig): { ok: boolean } {
   const recipients = parseRecipients(config.to);
   if (recipients.length === 0) throw new Error('email: at least one recipient is required');
@@ -97,14 +107,20 @@ function send(event: BangziEvent, config: EmailConfig): { ok: boolean } {
     text: buildText(event),
   };
 
-  const response = host.http.post(resolveEndpoint(config), {
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + config.apiKey,
-    },
-    body: JSON.stringify(body),
-    timeoutMs: 8000,
-  });
+  const url = resolveEndpoint(config);
+  let response: HostHttpResponse;
+  try {
+    response = host.http.post(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + config.apiKey,
+      },
+      body: JSON.stringify(body),
+      timeoutMs: 8000,
+    });
+  } catch (cause) {
+    throw new Error('email: could not reach ' + url + ': ' + hostErrorReason(cause));
+  }
 
   if (response.status < 200 || response.status > 299) {
     throw new Error('email: mail API returned HTTP ' + response.status + ': ' + response.body);

@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-feishu",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bangzi notifier plugin for Feishu (Lark) custom bots",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

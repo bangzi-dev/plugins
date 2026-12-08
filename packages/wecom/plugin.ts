@@ -61,6 +61,16 @@ function buildText(event: BangziEvent): string {
   return lines.join('\n');
 }
 
+// A failed host call arrives as a GoError: its stack is the worker's internals, and its
+// message quotes the URL it dialled — here the webhook key. Keep only what follows Go's
+// `Post "..."` wrapper, and name the host, so the secret stays out of the record.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  const message = String(failure.message || cause).split('\n')[0];
+  const at = message.indexOf('": ');
+  return at === -1 ? message : message.slice(at + 3);
+}
+
 function send(event: BangziEvent, config: WeComConfig): { ok: boolean } {
   const mentioned = config.mentionedMobiles;
   const text = buildText(event);
@@ -73,11 +83,16 @@ function send(event: BangziEvent, config: WeComConfig): { ok: boolean } {
     body = { msgtype: 'markdown', markdown: { content: content } };
   }
 
-  const response = host.http.post(ENDPOINT + host.crypto.urlEncode(config.key), {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    timeoutMs: 8000,
-  });
+  let response: HostHttpResponse;
+  try {
+    response = host.http.post(ENDPOINT + host.crypto.urlEncode(config.key), {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      timeoutMs: 8000,
+    });
+  } catch (cause) {
+    throw new Error('wecom: could not reach ' + ENDPOINT.split('/')[2] + ': ' + hostErrorReason(cause));
+  }
 
   let result: WeComResponse;
   try {

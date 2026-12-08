@@ -76,6 +76,16 @@ function buildText(event: BangziEvent, keyword: string): string {
   return withKeyword(lines.join('\n'), keyword);
 }
 
+// A failed host call arrives as a GoError: its stack is the worker's internals, and its
+// message quotes the URL it dialled — here the webhook token. Keep only what follows Go's
+// `Post "..."` wrapper, and name the host, so the secret stays out of the record.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  const message = String(failure.message || cause).split('\n')[0];
+  const at = message.indexOf('": ');
+  return at === -1 ? message : message.slice(at + 3);
+}
+
 function send(event: BangziEvent, config: FeishuConfig): { ok: boolean } {
   const body: FeishuBody = {
     msg_type: 'text',
@@ -88,11 +98,16 @@ function send(event: BangziEvent, config: FeishuConfig): { ok: boolean } {
     body.sign = host.crypto.hmacSha256(config.secret, timestamp + '\n' + config.secret, 'base64');
   }
 
-  const response = host.http.post(buildUrl(config), {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    timeoutMs: 8000,
-  });
+  let response: HostHttpResponse;
+  try {
+    response = host.http.post(buildUrl(config), {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      timeoutMs: 8000,
+    });
+  } catch (cause) {
+    throw new Error('feishu: could not reach ' + ENDPOINT.split('/')[2] + ': ' + hostErrorReason(cause));
+  }
 
   let result: FeishuResponse;
   try {

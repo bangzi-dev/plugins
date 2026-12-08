@@ -72,17 +72,33 @@ function resolveChatId(config: TelegramConfig, event: TelegramEvent): string | n
   return /^-?\d+$/.test(value) ? Number(value) : value;
 }
 
+// A failed host call arrives as a GoError: its stack is the worker's internals, and its
+// message quotes the URL it dialled — here the bot token. Keep only what follows Go's
+// `Post "..."` wrapper, and name the host, so the secret stays out of the record.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  const message = String(failure.message || cause).split('\n')[0];
+  const at = message.indexOf('": ');
+  return at === -1 ? message : message.slice(at + 3);
+}
+
 function send(event: TelegramEvent, config: TelegramConfig): { ok: boolean } {
   if (!config.chatId && !(event && event.chatIdOverride)) throw new Error('telegram: chatId is required');
 
   const body: TelegramBody = { chat_id: resolveChatId(config, event), text: buildText(event) };
   if (config.parseMode && config.parseMode !== 'none') body.parse_mode = config.parseMode;
 
-  const response = host.http.post(API + '/bot' + config.botToken + '/sendMessage', {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    timeoutMs: 8000,
-  });
+  const url = API + '/bot' + config.botToken + '/sendMessage';
+  let response: HostHttpResponse;
+  try {
+    response = host.http.post(url, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      timeoutMs: 8000,
+    });
+  } catch (cause) {
+    throw new Error('telegram: could not reach ' + API.split('/')[2] + ': ' + hostErrorReason(cause));
+  }
 
   let result: TelegramResponse;
   try {

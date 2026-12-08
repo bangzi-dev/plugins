@@ -88,6 +88,16 @@ function buildBody(event: BangziEvent): string {
   return lines.join('\n');
 }
 
+// A failed host call arrives as a GoError: its stack is the worker's internals and its
+// message quotes the URL it dialled. Neither belongs in a stored failure, so keep only
+// what follows Go's `Post "..."` wrapper.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  const message = String(failure.message || cause).split('\n')[0];
+  const at = message.indexOf('": ');
+  return at === -1 ? message : message.slice(at + 3);
+}
+
 function send(event: BangziEvent, config: BarkConfig): { ok: boolean } {
   const body: BarkPayload = {
     device_key: config.deviceKey,
@@ -96,11 +106,18 @@ function send(event: BangziEvent, config: BarkConfig): { ok: boolean } {
   };
   if (config.group) body.group = config.group;
 
-  const response = host.http.post(resolveServer(config) + '/push', {
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    timeoutMs: 8000,
-  });
+  const url = resolveServer(config) + '/push';
+  let response: HostHttpResponse;
+  try {
+    response = host.http.post(url, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      timeoutMs: 8000,
+    });
+  } catch (cause) {
+    // Only the call sits in this try, so whatever threw is the host failing to reach Bark.
+    throw new Error('bark: could not reach ' + url + ': ' + hostErrorReason(cause));
+  }
 
   let result: BarkResponse;
   try {

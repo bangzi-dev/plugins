@@ -5,7 +5,7 @@
     {
       "id": "bark",
       "name": "Bark Push",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-bark",
@@ -69,7 +69,7 @@
     {
       "id": "dingtalk",
       "name": "DingTalk Group Robot (钉钉群机器人)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-dingtalk",
@@ -82,7 +82,7 @@
     {
       "id": "email",
       "name": "Email (HTTP mail API)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Send uptime alerts by email through an HTTP mail API (Resend by default) instead of raw SMTP",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-email",
@@ -94,7 +94,7 @@
     {
       "id": "feishu",
       "name": "Feishu Custom Bot (飞书自定义机器人)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a Feishu custom bot, with optional signature verification",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-feishu",
@@ -106,7 +106,7 @@
     {
       "id": "serverchan",
       "name": "ServerChan (Server酱)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts through ServerChan to WeChat, WeCom and other bound channels",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-serverchan",
@@ -118,7 +118,7 @@
     {
       "id": "telegram",
       "name": "Telegram Bot",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a Telegram chat through the Bot API",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-telegram",
@@ -170,7 +170,7 @@
     {
       "id": "wecom",
       "name": "WeCom Group Robot (企业微信群机器人)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a WeCom (WeChat Work) group robot as markdown, with optional mobile mentions",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-wecom",
