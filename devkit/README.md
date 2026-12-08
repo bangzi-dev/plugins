@@ -16,6 +16,7 @@ Plugin development kit for Bangzi.
 | `host.d.ts` | TypeScript declarations for `host.*`, the notifier/check entry contracts and the event object |
 | `mock-host.js` | Node-compatible mock of `host.*`: in-memory config/KV, recording HTTP layer with scripted responses, real crypto, fake TCP/UDP servers |
 | `validate.js` | CLI that validates a plugin directory before you publish it |
+| `fake-servers.js` | In-process protocol doubles for check plugins: PostgreSQL, MySQL, MongoDB and Redis servers plus the server half of SCRAM-SHA-256 |
 | `../runtime/index.js` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
 | `../scripts/build.js` | bundles a check plugin's `plugin.js` into its `index.js` |
 
@@ -33,7 +34,10 @@ Plugin development kit for Bangzi.
    repo root) — this is the same check CI runs. It reads the **built entry**, so
    build first. Then `bun run check:pack` confirms the tarball carries nothing the
    host would refuse at install.
-3. Unit-test the built `index.js` against `mock-host.js` with `bun test`.
+3. Unit-test the built `index.js` against `mock-host.js` with `bun test`; a check
+   plugin pairs it with `fake-servers.js`. Tests live beside the package they cover
+   (`packages/<id>/check.test.js`), so `bun test <id>` from the repo root runs one
+   plugin's suite.
 4. Load the plugin into a real Bangzi instance and use the channel's "send
    test" button.
 
@@ -85,6 +89,32 @@ const host = createMockHost({
 
 The mock never blocks: `read()` returns queued bytes, and an empty queue reads
 as EOF (`null`). A fake server therefore has to push a whole response at once.
+
+### Fake protocol servers
+
+`fake-servers.js` returns each builder as a `net.routes` handler, so a check
+plugin talks to real bytes over a local socket:
+
+```js
+const servers = require('@bangzi-dev/devkit/fake-servers');
+
+const host = createMockHost({
+  net: {
+    routes: { '127.0.0.1:5432': servers.pgServer({ auth: 'scram', password: 's3cret' }) },
+  },
+});
+```
+
+The options pick the behaviour under test instead of standing up a server: `auth`
+(`trust`, `md5`, `cleartext`, `scram`), `columns` and `rows` for the result set,
+`badPassword` or `denyAuth` for the failure path, `paramStatusCount` for how
+chatty the burst after `AuthenticationOk` is.
+
+A double states a claim about the wire format, and a claim copied from the plugin
+under test proves nothing: the PostgreSQL double once sent one `ParameterStatus`
+because the plugin assumed one was all there is, and the two agreed right past a
+real server that sends a dozen. Where this file and a running server disagree, the
+server is right.
 
 ### Crypto byte semantics
 

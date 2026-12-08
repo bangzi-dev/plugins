@@ -8,8 +8,8 @@ lightweight self-hosted uptime monitor.
   unrelated entries.**
 - `packages/` — one directory per official plugin, published to npm as
   `@bangzi-dev/plugin-<id>`.
-- `devkit/` — host type declarations, a Node-compatible host mock and a
-  manifest validator.
+- `devkit/` — host type declarations, a Node-compatible host mock, in-process
+  protocol doubles for the check plugins, and a manifest validator.
 - `runtime/` — shared plugin-side helpers, inlined into a check plugin's entry at
   build time rather than published.
 - `tests/` — the test suite (Bun's runner) covering every plugin.
@@ -84,8 +84,13 @@ bun run build           # plugin.js -> index.js for the check plugins
 bun run validate        # manifest, files whitelist, zero deps, network coverage
 bun run check:registry  # registry.json vs packages on disk
 bun run check:pack      # tarball contents vs the files the host accepts at install
-bun test                # notifiers against the mock host, checks against fake servers
+bun test                # a package's own tests live in its directory; `bun test <id>` runs one
 ```
+
+Each package carries its own tests — notifiers in `tests/notifiers.test.js` until
+they grow, check plugins in `packages/<id>/check.test.js` against the devkit's
+protocol doubles — while `tests/` keeps the repository-wide invariants: the shared
+runtime, bundle freshness, and `registry.json`.
 
 See [`devkit/README.md`](devkit/README.md) for the development workflow.
 
