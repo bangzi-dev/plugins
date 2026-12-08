@@ -133,7 +133,12 @@ answer, not when it answers stale:
 
 ```bash
 curl -s https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json | jq '.plugins[] | {id, version}'
+curl -s https://raw.githubusercontent.com/bangzi-dev/plugins/main/registry.json | jq '.plugins[] | {id, version}'
 ```
+
+The second address is the uncached one: if raw is new and jsDelivr is old, the
+release is fine and only the CDN needs to expire; if both are old, `main` did not
+carry the bump yet, which is a different bug.
 
 ## Triage
 
