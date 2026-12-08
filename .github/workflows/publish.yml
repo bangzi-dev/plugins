@@ -11,8 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # npm trusted publishing: this lets GitHub mint the OIDC token that stands in
+      # for a publish token. Without it npm falls back to NODE_AUTH_TOKEN.
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -20,9 +23,11 @@ jobs:
           # would change what ships without changing any reviewed file.
           bun-version: 1.4.5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          # Trusted publishing needs npm 11.5.1 or later. Node 24 ships npm 11.21.3;
+          # Node 22 still bundles 10.9.9, which cannot speak OIDC at all.
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
       # The tag is event input, so it is validated before it reaches a path.
@@ -97,4 +102,5 @@ jobs:
         working-directory: packages/${{ steps.pkg.outputs.id }}
         run: npm publish --access public
         env:
+          # Only a fallback: npm takes the OIDC token of a permitted workflow first.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

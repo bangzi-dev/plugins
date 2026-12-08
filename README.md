@@ -169,7 +169,22 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
    The `Publish plugin` workflow builds that one package, validates the artifact,
    checks the tag version against `package.json` and `manifest.json`, runs the
    tests, audits the tarball against the files the host accepts, and publishes it
-   to npm with `NPM_TOKEN`.
+   to npm.
+
+   That last step needs no stored credential. The job holds `id-token: write`, so
+   npm authenticates the workflow itself through [trusted
+   publishing](https://docs.npmjs.com/trusted-publishers/), which is configured
+   once per package:
+
+   ```bash
+   npm trust github @bangzi-dev/plugin-<id> \
+     --repository bangzi-dev/plugins --file publish.yml --allow-publish
+   ```
+
+   A fresh configuration expires unless a publish succeeds from it within two
+   days, and a created one cannot be edited — revoke and recreate. `NPM_TOKEN` is
+   only a fallback, and the job runs on Node 24 because npm 11.5.1 is the first
+   release that speaks OIDC while Node 22 still bundles npm 10.
 
 The repository is never renamed and `main` is protected: `registry.json` is
 fetched by every installed instance, usually through
