@@ -483,6 +483,9 @@ function mongoServer(options) {
   let conversationId = 7;
 
   return function (ctl) {
+    // Where this connection stands in the SCRAM conversation.
+    let finalSeen = false;
+    let closed = false;
     ctl.onWrite((buf) => {
       const total = buf.readInt32LE(0);
       const requestId = buf.readInt32LE(4);
@@ -531,14 +534,49 @@ function mongoServer(options) {
       }
 
       if (command === 'saslContinue') {
-        const serverFinal = scram.final(doc.payload.toString('utf8'));
+        // A real mongod answers the client-final message with the server
+        // signature and done:false, then closes the conversation on the next
+        // saslContinue regardless of what it carries. It only ever sends `v=`
+        // once, so a plugin that re-sends the client-final or checks the wrong
+        // frame loses the signature. Answering done:true on the first frame let
+        // such a plugin pass.
+        if (!finalSeen) {
+          finalSeen = true;
+          const serverFinal = scram.final(doc.payload.toString('utf8'));
+          ctl.push(
+            opMsg(
+              bsonDocument([
+                bsonDouble('ok', 1),
+                bsonInt32('conversationId', conversationId),
+                bsonBool('done', false),
+                bsonBinary('payload', Buffer.from(serverFinal, 'utf8')),
+              ]),
+              requestId
+            )
+          );
+          return;
+        }
+        if (!closed) {
+          closed = true;
+          ctl.push(
+            opMsg(
+              bsonDocument([
+                bsonDouble('ok', 1),
+                bsonInt32('conversationId', conversationId),
+                bsonBool('done', true),
+                bsonBinary('payload', Buffer.alloc(0)),
+              ]),
+              requestId
+            )
+          );
+          return;
+        }
         ctl.push(
           opMsg(
             bsonDocument([
-              bsonDouble('ok', 1),
-              bsonInt32('conversationId', conversationId),
-              bsonBool('done', true),
-              bsonBinary('payload', Buffer.from(serverFinal, 'utf8')),
+              bsonDouble('ok', 0),
+              bsonString('errmsg', 'Invalid SCRAM payload.'),
+              bsonInt32('code', 17),
             ]),
             requestId
           )

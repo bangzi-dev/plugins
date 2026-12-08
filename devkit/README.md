@@ -116,8 +116,11 @@ chatty the burst after `AuthenticationOk` is.
 A double states a claim about the wire format, and a claim copied from the plugin
 under test proves nothing: the PostgreSQL double once sent one `ParameterStatus`
 because the plugin assumed one was all there is, and the two agreed right past a
-real server that sends a dozen. Where this file and a running server disagree, the
-server is right.
+real server that sends a dozen. The MongoDB double answered `done: true` on the
+`saslContinue` that carried the client-final, which is the frame the plugin was
+already reading, and both of them missed that a real mongod closes the
+conversation on one more exchange and sends `v=` only on the first. Where this
+file and a running server disagree, the server is right.
 
 ### Crypto byte semantics
 

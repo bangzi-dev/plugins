@@ -200,19 +200,24 @@ function authenticate(conn: HostNetConnection, reader: PacketReader, config: Mon
     bsonString('$db', authSource),
   ]);
 
-  for (let round = 0; round < 4 && reply.done !== true; round++) {
-    reply = runCommand(conn, reader, requestId + 2 + round, [
-      bsonInt32('saslContinue', 1),
-      bsonInt32('conversationId', conversationId),
-      bsonBinary('payload', 0, rt.utf8Encode(clientFinal)),
-      bsonString('$db', authSource),
-    ]);
-  }
-
+  // The server signature only ever arrives on this first saslContinue reply.
+  // MongoDB closes the conversation on a further saslContinue that carries an
+  // empty payload, and that closing reply has no v= in it, so the check has to
+  // happen here rather than after the conversation ends.
   const finalFields = rt.parseScram(payloadOf(reply));
   if (!finalFields.v || rt.hexEncode(rt.base64Decode(finalFields.v)) !== rt.hexEncode(final.serverSignature)) {
     throw new Error('SCRAM server signature mismatch');
   }
+
+  for (let round = 0; round < 4 && reply.done !== true; round++) {
+    reply = runCommand(conn, reader, requestId + 2 + round, [
+      bsonInt32('saslContinue', 1),
+      bsonInt32('conversationId', conversationId),
+      bsonBinary('payload', 0, []),
+      bsonString('$db', authSource),
+    ]);
+  }
+  if (reply.done !== true) throw new Error('MongoDB left the SCRAM conversation open');
 }
 
 function check(ctx: BangziCheckContext): BangziCheckResult {
