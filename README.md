@@ -33,12 +33,28 @@ lightweight self-hosted uptime monitor.
 
 ## The plugin contract in one minute
 
-A plugin package is exactly four files — `package.json`, `manifest.json`,
-`index.js`, `README.md` — with **zero runtime dependencies**. `index.js` is
+A plugin package is four files — `package.json`, `manifest.json`, `index.js`,
+`README.md` — with **zero runtime dependencies**. `index.js` is
 CommonJS and runs inside a sandboxed **goja** runtime: no `require`, no
 `setTimeout`, no `async`/`await`, no `fetch`, no `Buffer`, no `process`. The
 only capability is the `host.*` object, and the host enforces the manifest
 permissions on every call.
+
+A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
+package root and list it in `package.json` `files`, or set `manifest.icon` to a
+package-relative path such as `assets/icon.png` when the file needs to live
+somewhere else. The host serves it at
+`GET /api/v1/plugins/<id>/icon` as image bytes only — a `<script>` inside an
+SVG cannot run — and the console falls back to a kind glyph when a plugin ships
+nothing.
+
+For SVG icons the console crops the file into a square tile, so keep a **square
+`viewBox`** and let the mark occupy roughly 76% of it, centred. Simple Icons
+draw their artwork edge to edge inside `0 0 24 24`, which reads larger than a
+mark that carries its own margin: widen the `viewBox` around the path rather
+than scaling the path, as the six official marks here do. `validate` warns on a
+non-square `viewBox`; a theme logo is exempt because it is a wordmark for the
+status page header, not a tile.
 
 ```js
 module.exports = {
@@ -89,6 +105,11 @@ this repository only stores a pointer to them.
    then appears in the marketplace, clearly marked as community-maintained and
    not reviewed by the Bangzi team.
 
+A `source: "community"` entry may add `"icon": "packages/my-plugin/logo.svg"`,
+but the image itself has to be committed to this repository: the console only
+loads a market icon from the origin that served `registry.json`, so a link to
+your own repository would be refused.
+
 To contribute an **official** plugin, add a package under `packages/`, register
 it in `registry.json` with `source: "official"`, and make sure
 `bun run validate` and `bun test` pass.
@@ -115,3 +136,13 @@ fetched by every installed instance, usually through
 ## License
 
 Apache-2.0.
+
+The package icons under `packages/*/logo.svg` are third-party brand marks and
+are not Apache-2.0: the Telegram, MySQL, PostgreSQL, MongoDB and Redis marks
+come from [Simple Icons](https://simpleicons.org/) (CC0), with each brand's
+colour baked into the path, and the DingTalk mark comes from
+[Ant Design Icons](https://ant-design-x.antgroup.com/) (MIT) in DingTalk's
+`#0089FF`. Every mark stays the trademark of its owner and is used here only to
+identify the service a plugin talks to. Five packages — `bark`, `email`,
+`feishu`, `serverchan`, `wecom` — ship no icon because no open-licensed mark for
+them was found; the console shows a kind glyph instead.
