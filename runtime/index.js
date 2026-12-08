@@ -110,6 +110,16 @@ function xorBytes(a, b) {
   return out;
 }
 
+// xorBytes reads past the end of the mask as zero, which is what a fixed-length
+// comparison wants. An authentication plugin that hides a password under a
+// shorter nonce has to replay the nonce instead, so the two stay separate.
+function xorCyclic(bytes, key) {
+  if (!key || !key.length) throw new Error('xorCyclic: key must not be empty');
+  const out = [];
+  for (let i = 0; i < bytes.length; i++) out.push(bytes[i] ^ key[i % key.length]);
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Digest adapters
 // ---------------------------------------------------------------------------
@@ -130,6 +140,15 @@ function sha1Bytes(value) {
 
 function md5Hex(value) {
   return host.crypto.md5(value, 'hex');
+}
+
+// RSA-OAEP under a key the peer handed out mid-conversation, returning the
+// ciphertext bytes. The hash names the caller's protocol rather than defaulting
+// to the strongest option, because a server that checks SHA-1 cannot be upgraded
+// from here — it would only produce bytes it refuses.
+function rsaEncrypt(publicKeyPem, bytes, hashName) {
+  const cipher = host.crypto.rsaEncrypt(String(publicKeyPem), byteString(bytes), hashName, 'base64');
+  return base64Decode(cipher);
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +206,13 @@ function pushCString(out, text) {
   const bytes = utf8Encode(text);
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i]);
   out.push(0);
+}
+
+// A configuration field the console renders as a one-line input cannot carry the
+// line breaks a PEM needs, and pasting into one drops them silently, so an
+// escaped newline is taken as the spelling of one.
+function normalizePem(text) {
+  return String(text).replace(/\\n/g, '\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -423,11 +449,13 @@ module.exports = {
   base64Encode: base64Encode,
   base64Decode: base64Decode,
   xorBytes: xorBytes,
+  xorCyclic: xorCyclic,
 
   hmacBytes: hmacBytes,
   sha256Bytes: sha256Bytes,
   sha1Bytes: sha1Bytes,
   md5Hex: md5Hex,
+  rsaEncrypt: rsaEncrypt,
 
   readInt32BE: readInt32BE,
   readUint32BE: readUint32BE,
@@ -439,6 +467,7 @@ module.exports = {
   pushUint32LE: pushUint32LE,
   int32LE: int32LE,
   pushCString: pushCString,
+  normalizePem: normalizePem,
 
   createReader: createReader,
   parseTarget: parseTarget,
