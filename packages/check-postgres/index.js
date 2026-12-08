@@ -2,48 +2,23 @@
 //
 // Speaks the version 3 frontend/backend protocol over host.net.connect: startup
 // message, cleartext / MD5 / SCRAM-SHA-256 authentication and the simple query
-// protocol. MD5 is implemented here in plain JS because the host only exposes
-// SHA-1, SHA-256 and HMAC-SHA256. Binary helpers are duplicated on purpose —
-// every plugin package has to be a self-contained single file.
+// protocol. Digests, base64 and randomness come from host.crypto, so nothing
+// here reimplements a primitive. Binary helpers stay, because every plugin
+// package has to be a self-contained single file.
 
 const DEFAULT_PORT = 5432;
 const MAX_ROWS_LIMIT = 1000;
 const MAX_SCRAM_ITERATIONS = 100000;
 const PROTOCOL_VERSION = 196608; // 3.0
 
-const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const HEX_ALPHABET = '0123456789abcdef';
 
+// host.crypto.base64decode hands back a byte string, and protocol code here
+// works on arrays of byte values.
 function b64Decode(text) {
+  const bytes = host.crypto.base64decode(String(text));
   const out = [];
-  let acc = 0;
-  let bits = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i);
-    if (c === '=' || c === '\n' || c === '\r') continue;
-    const index = B64_ALPHABET.indexOf(c);
-    if (index < 0) continue;
-    acc = (acc << 6) | index;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      out.push((acc >>> bits) & 0xff);
-    }
-  }
-  return out;
-}
-
-function b64Encode(bytes) {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i];
-    const b1 = i + 1 < bytes.length ? bytes[i + 1] : undefined;
-    const b2 = i + 2 < bytes.length ? bytes[i + 2] : undefined;
-    out += B64_ALPHABET.charAt(b0 >> 2);
-    out += B64_ALPHABET.charAt(((b0 & 3) << 4) | ((b1 === undefined ? 0 : b1) >> 4));
-    out += b1 === undefined ? '=' : B64_ALPHABET.charAt(((b1 & 15) << 2) | ((b2 === undefined ? 0 : b2) >> 6));
-    out += b2 === undefined ? '=' : B64_ALPHABET.charAt(b2 & 63);
-  }
+  for (let i = 0; i < bytes.length; i++) out.push(bytes.charCodeAt(i));
   return out;
 }
 
@@ -118,82 +93,6 @@ function hmacBytes(key, message) {
 
 function sha256Bytes(value) {
   return hexDecode(host.crypto.sha256(value, 'hex'));
-}
-
-function rotl(x, c) {
-  return (x << c) | (x >>> (32 - c));
-}
-
-// MD5 exists only for PostgreSQL's legacy md5 authentication method.
-function md5Bytes(input) {
-  const shifts = [
-    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
-  ];
-  const constants = [];
-  for (let i = 0; i < 64; i++) constants.push((Math.abs(Math.sin(i + 1)) * 4294967296) | 0);
-
-  const message = input.slice();
-  const bitLength = input.length * 8;
-  message.push(0x80);
-  while (message.length % 64 !== 56) message.push(0);
-  for (let i = 0; i < 8; i++) {
-    message.push(i < 4 ? Math.floor(bitLength / Math.pow(2, i * 8)) & 0xff : 0);
-  }
-
-  let a0 = 0x67452301;
-  let b0 = 0xefcdab89;
-  let c0 = 0x98badcfe;
-  let d0 = 0x10325476;
-
-  for (let block = 0; block < message.length; block += 64) {
-    const words = [];
-    for (let j = 0; j < 16; j++) {
-      const at = block + j * 4;
-      words.push(message[at] | (message[at + 1] << 8) | (message[at + 2] << 16) | (message[at + 3] << 24));
-    }
-
-    let a = a0;
-    let b = b0;
-    let c = c0;
-    let d = d0;
-    for (let i = 0; i < 64; i++) {
-      let f;
-      let g;
-      if (i < 16) {
-        f = (b & c) | (~b & d);
-        g = i;
-      } else if (i < 32) {
-        f = (d & b) | (~d & c);
-        g = (5 * i + 1) % 16;
-      } else if (i < 48) {
-        f = b ^ c ^ d;
-        g = (3 * i + 5) % 16;
-      } else {
-        f = c ^ (b | ~d);
-        g = (7 * i) % 16;
-      }
-      const mixed = (f + a + constants[i] + words[g]) | 0;
-      a = d;
-      d = c;
-      c = b;
-      b = (b + rotl(mixed, shifts[i])) | 0;
-    }
-
-    a0 = (a0 + a) | 0;
-    b0 = (b0 + b) | 0;
-    c0 = (c0 + c) | 0;
-    d0 = (d0 + d) | 0;
-  }
-
-  const words = [a0, b0, c0, d0];
-  const out = [];
-  for (let i = 0; i < words.length; i++) {
-    for (let j = 0; j < 4; j++) out.push((words[i] >>> (j * 8)) & 0xff);
-  }
-  return out;
 }
 
 function createReader(conn) {
@@ -296,7 +195,7 @@ function sendMessage(conn, type, payload) {
   const out = [type.charCodeAt(0)];
   pushUint32(out, payload.length + 4);
   for (let i = 0; i < payload.length; i++) out.push(payload[i]);
-  conn.write(b64Encode(out));
+  conn.write(host.crypto.base64encode(byteString(out)));
 }
 
 function sendStartup(conn, user, database) {
@@ -315,7 +214,7 @@ function sendStartup(conn, user, database) {
   pushUint32(out, params.length + 8);
   pushUint32(out, PROTOCOL_VERSION);
   for (let i = 0; i < params.length; i++) out.push(params[i]);
-  conn.write(b64Encode(out));
+  conn.write(host.crypto.base64encode(byteString(out)));
 }
 
 function parseError(body) {
@@ -352,17 +251,8 @@ function parseCStrings(bytes) {
 }
 
 function md5Password(password, user, salt) {
-  const inner = hexEncode(md5Bytes(utf8Encode(password + user)));
-  return 'md5' + hexEncode(md5Bytes(utf8Encode(inner).concat(salt)));
-}
-
-function makeNonce() {
-  // The sandbox exposes no RNG; SCRAM only needs the nonce to be unique per
-  // connection, so a timestamp mixed with Math.random is sufficient.
-  const bytes = [];
-  const seed = host.util.now();
-  for (let i = 0; i < 24; i++) bytes.push((Math.floor(Math.random() * 256) ^ ((seed >>> (i % 24)) & 0xff)) & 0xff);
-  return b64Encode(bytes).replace(/=+$/, '');
+  const inner = host.crypto.md5(byteString(utf8Encode(password + user)), 'hex');
+  return 'md5' + host.crypto.md5(byteString(utf8Encode(inner).concat(salt)), 'hex');
 }
 
 function parseScram(text) {
@@ -405,7 +295,7 @@ function scramClientFinal(state, serverFirst, password) {
 
   const serverKey = hmacBytes(saltedPassword, utf8Encode('Server Key'));
   state.serverSignature = hmacBytes(serverKey, utf8Encode(authMessage));
-  return withoutProof + ',p=' + b64Encode(xorBytes(clientKey, clientSignature));
+  return withoutProof + ',p=' + host.crypto.base64encode(byteString(xorBytes(clientKey, clientSignature)));
 }
 
 function authenticate(conn, reader, config) {
@@ -446,7 +336,9 @@ function authenticate(conn, reader, config) {
       }
       // The username was already sent in the startup packet and PostgreSQL
       // ignores the SASL one, so it is left empty like libpq does.
-      scram.clientNonce = makeNonce();
+      // 18 bytes render as 24 base64 characters with no padding, and the base64
+      // alphabet is legal in a SCRAM nonce — only comma and colon are not.
+      scram.clientNonce = host.crypto.randomBytes(18);
       scram.clientFirstBare = 'n=,r=' + scram.clientNonce;
       const clientFirst = 'n,,' + scram.clientFirstBare;
       const payload = [];

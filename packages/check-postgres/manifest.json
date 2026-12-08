@@ -1,8 +1,8 @@
 {
   "id": "check-postgres",
   "name": "PostgreSQL Check",
-  "version": "1.0.0",
-  "hostApiVersion": "^1.0.0",
+  "version": "1.1.0",
+  "hostApiVersion": "^1.1.0",
   "kind": "check",
   "description": "Check a PostgreSQL server over the native protocol: startup, cleartext/MD5/SCRAM-SHA-256 authentication, simple query and optional assertion",
   "author": "bangzi-dev",

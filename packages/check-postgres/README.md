@@ -55,8 +55,8 @@ The monitor **target** is `host:port` (port defaults to 5432).
 |---|---|
 | `trust` (no exchange) | Fully supported |
 | Cleartext password | Fully supported |
-| MD5 password | Fully supported — MD5 is implemented in plain JS inside the plugin, since the host only exposes SHA-1, SHA-256 and HMAC-SHA256 |
-| SCRAM-SHA-256 | Fully supported, including PBKDF2 (built from repeated `host.crypto.hmacSha256`) and verification of the server signature |
+| MD5 password | Fully supported — the digest comes from `host.crypto.md5` |
+| SCRAM-SHA-256 | Fully supported, including PBKDF2 (built from repeated `host.crypto.hmacSha256`), a `host.crypto.randomBytes` client nonce, and verification of the server signature |
 | SCRAM-SHA-1, GSSAPI, SSPI | Not supported — the check fails with the method code in the message |
 
 SCRAM runs one HMAC per PBKDF2 iteration (4096 by default), i.e. a few thousand
