@@ -1,7 +1,7 @@
 {
   "id": "check-mysql",
   "name": "MySQL / MariaDB Check",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "hostApiVersion": "^1.0.0",
   "kind": "check",
   "description": "Check a MySQL or MariaDB server over the native protocol: authenticate, run a query and optionally assert on the result",
@@ -30,11 +30,22 @@
         "title": "Database",
         "description": "Optional; sent in the handshake so the session starts in this schema"
       },
-      "tls": {
-        "type": "boolean",
-        "title": "Use TLS",
-        "default": false,
-        "description": "Let the host terminate TLS; the plugin still speaks the plain protocol"
+      "tlsMode": {
+        "type": "string",
+        "title": "TLS",
+        "enum": ["off", "required", "verify-ca", "verify-full"],
+        "default": "off",
+        "description": "off connects plaintext; required encrypts without checking the certificate (mysql --ssl-mode=REQUIRED, and what a stock MySQL 8 certificate allows); verify-* authenticate the certificate, which wants tlsRootCert for a private CA. Needs bangzi 1.2"
+      },
+      "tlsRootCert": {
+        "type": "string",
+        "title": "TLS CA certificate",
+        "description": "PEM bundle the server certificate must build to; replaces the system trust store so a private CA works. Used by verify-ca and verify-full. A single-line field cannot hold the line breaks, so write them as \\n if pasting fails"
+      },
+      "tlsServerName": {
+        "type": "string",
+        "title": "TLS server name",
+        "description": "The identity the certificate is checked against; defaults to the monitor target host, so set it when you dial an address while the server presents a name"
       },
       "mode": {
         "type": "string",

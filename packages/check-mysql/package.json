@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-check-mysql",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Bangzi check plugin that probes MySQL/MariaDB over the native protocol",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

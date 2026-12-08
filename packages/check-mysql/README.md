@@ -37,7 +37,9 @@ Results must stay bounded: the check **fails** if the query returns more than
 | Username | yes | Read-only monitoring account |
 | Password | no | Empty password is supported |
 | Database | no | Sent in the handshake |
-| Use TLS | no | The host terminates TLS; the plugin sees a plaintext stream |
+| TLS | no | `off` (default), `required`, `verify-ca`, `verify-full`. Negotiated in band, so the plugin writes MySQL's SSLRequest and the host then wraps that same socket |
+| TLS CA certificate | for `verify-*` | PEM the server certificate must build to; replaces the system trust store, so a private CA needs no install on the monitoring host. If the one-line field eats your line breaks, write them as `\n` |
+| TLS server name | no | The identity the certificate is checked against; defaults to the target host |
 | Mode | no | `liveness` or `assert` |
 | Assertion query | in `assert` mode | Bounded SQL |
 | Expected column | no | Column name or zero-based index, default `0` |
@@ -53,11 +55,13 @@ The monitor **target** is `host:port` (port defaults to 3306).
 |---|---|
 | `mysql_native_password` | Fully supported (SHA-1 scramble) |
 | `caching_sha2_password`, fast path | Fully supported — this is what a warm MySQL 8 server asks for |
-| `caching_sha2_password`, full auth | **Degraded.** Full authentication requires the password to be RSA-encrypted with the server's public key, and the sandbox has no asymmetric crypto. When the server asks for it, the check reports `ok` with a `degraded:` message: the handshake reached the server and it is listening, but no query was run. |
+| `caching_sha2_password`, full auth | Fully supported. Over TLS the password goes out NUL-terminated and cleartext; on a plaintext connection the plugin asks the server for its RSA public key, masks the password with the handshake salt and sends it RSA-OAEP/SHA-1 — the same exchange `mysql` performs. Needs bangzi 1.2 for `host.crypto.rsaEncrypt`; an older host fails the check with that named instead of loading a plugin it cannot run |
 | `sha256_password`, `auth_socket`, MariaDB GSSAPI | Not supported — the check fails with the plugin name in the message |
 
-Tip for the degraded case: on MySQL 8, connecting twice usually warms the
-server's cache so the second check takes the fast path.
+A cache miss is what triggers full authentication, so a first check after a server
+restart takes that path once and the next one hits the fast path. A server started
+without a key pair (`--sha256-auto-generated-server-key-pair=OFF`) has no RSA key
+to hand out: reach it over TLS with `tlsMode: "required"` instead.
 
 ## Notes
 

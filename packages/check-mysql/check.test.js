@@ -101,16 +101,14 @@ describe('check-mysql', () => {
     expect(parsed.authResponse.equals(expected)).toBe(true);
   });
 
-  test('caching_sha2_password full auth degrades to a handshake probe', () => {
-    const { result } = checkWith(
-      '127.0.0.1:3306',
-      { username: 'bangzi', password: 's3cret' },
-      servers.mysqlServer({ salt: Array.from(salt), plugin: 'caching_sha2_password', fullAuth: true })
-    );
-
-    expect(result.ok).toBe(true);
-    expect(result.message).toContain('degraded');
-    expect(result.message).toContain('caching_sha2_password');
+  test('caching_sha2_password full auth requests the server key instead of passing quietly', () => {
+    // The fake server sends "perform full authentication" and stops, so the
+    // plugin must be seen asking for the RSA key and then failing on the silent
+    // peer. It used to return ok:true with a "degraded" note here, which turned
+    // an unusable account into a green check.
+    expect(() =>
+      checkWith('127.0.0.1:3306', { username: 'bangzi', password: 's3cret' }, servers.mysqlServer({ salt: Array.from(salt), plugin: 'caching_sha2_password', fullAuth: true }))
+    ).toThrow(/requesting the RSA public key/);
   });
 
   test('access denied fails the check', () => {

@@ -1,10 +1,11 @@
 // MySQL / MariaDB check plugin.
 //
 // Implements the parts of the client/server protocol a monitor needs, on top of
-// the handle returned by host.net.connect: handshake parsing, authentication
-// (mysql_native_password and the caching_sha2_password fast path), COM_QUERY and
-// text result sets. Byte, reader and assertion helpers come from
-// @bangzi-dev/plugin-runtime, which scripts/build.js inlines into index.js.
+// the handle returned by host.net.connect: handshake parsing, TLS negotiation,
+// authentication (mysql_native_password, the caching_sha2_password fast path and
+// its full authentication), COM_QUERY and text result sets. Byte, reader and
+// assertion helpers come from @bangzi-dev/plugin-runtime, which scripts/build.js
+// inlines into index.js.
 
 const rt = require('@bangzi-dev/plugin-runtime');
 
@@ -14,11 +15,15 @@ const DEFAULT_PORT = 3306;
 const CLIENT_LONG_PASSWORD = 0x00000001;
 const CLIENT_LONG_FLAG = 0x00000004;
 const CLIENT_CONNECT_WITH_DB = 0x00000008;
+const CLIENT_SSL = 0x00000800;
 const CLIENT_PROTOCOL_41 = 0x00000200;
 const CLIENT_TRANSACTIONS = 0x00002000;
 const CLIENT_SECURE_CONNECTION = 0x00008000;
 const CLIENT_PLUGIN_AUTH = 0x00080000;
 const CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA = 0x00200000;
+
+const MAX_PACKET_SIZE = 0x01000000;
+const UTF8MB4_GENERAL_CI = 45;
 
 // Packet framing is little-endian, and the length header is only 24 bits wide.
 function readLenEncInt(bytes, offset) {
@@ -136,11 +141,62 @@ function authResponse(plugin, password, salt) {
   return null;
 }
 
+// The SSLRequest packet is the first 32 bytes of the HandshakeResponse41 that
+// follows: the capabilities with CLIENT_SSL set, the packet size, the charset and
+// the reserved filler. The server sends no answer to it, which is exactly why the
+// host cannot negotiate TLS at connect time for this protocol — the request bytes
+// belong to MySQL, and the switch happens the moment they are written.
+function buildSslRequest(capabilities) {
+  const out = [];
+  rt.pushUint32LE(out, capabilities | CLIENT_SSL);
+  rt.pushUint32LE(out, MAX_PACKET_SIZE);
+  out.push(UTF8MB4_GENERAL_CI);
+  for (let i = 0; i < 23; i++) out.push(0);
+  return out;
+}
+
+// Returns the sequence number the HandshakeResponse41 must carry, which is 2 once
+// an SSLRequest has been read by the server, and the negotiated TLS state so the
+// check message can say what it actually proved.
+function negotiateTls(conn, capabilities, config, target) {
+  const mode = config.tlsMode || 'off';
+  if (mode === 'off') return { seq: 1, tls: null };
+  // An older host has no in-band upgrade at all. Asking for it by name rather
+  // than raising the declared range keeps the plaintext path working for
+  // operators who have not updated bangzi yet, and fails with the one thing
+  // they can act on.
+  if (typeof conn.startTls !== 'function') {
+    throw new Error(
+      'check-mysql: tlsMode "' +
+        mode +
+        '" needs a TLS upgrade on an open connection, which this bangzi does not provide — upgrade to bangzi 1.2 or later, or set tlsMode to "off"'
+    );
+  }
+  writePacket(conn, 1, buildSslRequest(capabilities));
+
+  const options = {};
+  if (mode === 'required') {
+    // Encryption without authentication, the equivalent of mysql --ssl-mode=REQUIRED.
+    // Stock MySQL 8 generates a certificate with no subjectAltName, so this is the
+    // mode that works out of the box; the handshake reports verified: false.
+    options.skipVerify = true;
+  } else {
+    // The host always checks the name it verifies against, so verify-ca cannot
+    // mean "chain only" here — it behaves as verify-full, and a certificate with
+    // no name matching the address fails. Documented rather than papered over.
+    if (config.tlsRootCert) options.rootPem = rt.normalizePem(config.tlsRootCert);
+    options.serverName = String(config.tlsServerName || target.host);
+  }
+  const info = conn.startTls(options);
+  if (!info || !info.version) throw new Error('check-mysql: TLS upgrade reported no negotiated version');
+  return { seq: 2, tls: info };
+}
+
 function buildHandshakeResponse(options) {
   const out = [];
   rt.pushUint32LE(out, options.capabilities);
-  rt.pushUint32LE(out, 0x01000000); // max packet size, 16 MiB
-  out.push(45); // utf8mb4_general_ci
+  rt.pushUint32LE(out, MAX_PACKET_SIZE);
+  out.push(UTF8MB4_GENERAL_CI);
   for (let i = 0; i < 23; i++) out.push(0);
   rt.pushCString(out, options.username);
 
@@ -157,7 +213,46 @@ function buildHandshakeResponse(options) {
   return out;
 }
 
-function authenticate(conn, reader, greeting, config) {
+// caching_sha2_password full authentication. The server asks for it when its
+// cache does not hold the password hash, and it accepts the password over an
+// encrypted channel only: cleartext once TLS is up, otherwise RSA-OAEP/SHA-1
+// under the public key the server hands out mid-conversation. Every byte of that
+// exchange is MySQL's, so the plugin frames it and the host supplies only the
+// cipher.
+function requestFullAuth(conn, reader, packet, salt, config, secure) {
+  if (secure) {
+    writePacket(conn, packet.seq + 1, rt.utf8Encode(String(config.password || '')).concat([0]));
+    return;
+  }
+  if (typeof host.crypto.rsaEncrypt !== 'function') {
+    throw new Error(
+      'caching_sha2_password needs full authentication: this server would not accept the fast path, and this ' +
+        'bangzi version has no host.crypto.rsaEncrypt — upgrade bangzi to 1.2 or later, or use a ' +
+        'mysql_native_password account'
+    );
+  }
+  writePacket(conn, packet.seq + 1, [0x02]); // send the server's RSA public key
+
+  const answer = readPacket(reader);
+  if (!answer) throw new Error('connection closed while requesting the RSA public key');
+  if (answer.payload[0] === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(answer.payload));
+  if (answer.payload[0] !== 0x01) {
+    throw new Error('unexpected MySQL packet 0x' + answer.payload[0].toString(16) + ' in answer to the public key request');
+  }
+  // A server started without an auto-generated key pair, or one configured with
+  // --sha256-auto-generated-server-key-pair=OFF, has no key to give.
+  const publicKey = rt.utf8Decode(answer.payload.slice(1));
+  if (publicKey.indexOf('-----BEGIN') !== 0) {
+    throw new Error(
+      'server sent no RSA public key for caching_sha2_password full authentication — generate one on the server, ' +
+        'or reach it over TLS (tlsMode: "required")'
+    );
+  }
+  const masked = rt.xorCyclic(rt.utf8Encode(String(config.password || '')).concat([0]), salt);
+  writePacket(conn, answer.seq + 1, rt.rsaEncrypt(publicKey, masked, 'sha1'));
+}
+
+function authenticate(conn, reader, greeting, config, target) {
   let plugin = greeting.authPlugin || 'mysql_native_password';
   let salt = greeting.salt;
   let response = authResponse(plugin, config.password, salt);
@@ -173,10 +268,13 @@ function authenticate(conn, reader, greeting, config) {
     CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA;
   if (config.database) capabilities |= CLIENT_CONNECT_WITH_DB;
 
-  let seq = 1;
+  const negotiated = negotiateTls(conn, capabilities, config, target);
+  const secure = !!negotiated.tls;
+  if (secure) capabilities |= CLIENT_SSL;
+
   writePacket(
     conn,
-    seq++,
+    negotiated.seq,
     buildHandshakeResponse({
       capabilities: capabilities,
       username: String(config.username),
@@ -192,7 +290,7 @@ function authenticate(conn, reader, greeting, config) {
     const payload = packet.payload;
     const head = payload[0];
 
-    if (head === 0x00) return { degraded: false };
+    if (head === 0x00) return { tls: negotiated.tls, plugin: plugin };
     if (head === 0xff) throw new Error('MySQL error: ' + parseErrorPacket(payload));
     if (head === 0xfe) {
       // Auth switch: the server asks for a different plugin, usually with a new salt.
@@ -211,8 +309,8 @@ function authenticate(conn, reader, greeting, config) {
     if (head === 0x01) {
       if (payload[1] === 0x03) continue; // caching_sha2 fast path succeeded, an OK packet follows
       if (payload[1] === 0x04) {
-        // Full auth needs an RSA-encrypted password, which the sandbox cannot do.
-        return { degraded: true, plugin: plugin };
+        requestFullAuth(conn, reader, packet, salt, config, secure);
+        continue;
       }
       throw new Error('unexpected MySQL auth data 0x' + payload[1].toString(16));
     }
@@ -291,26 +389,17 @@ function check(ctx) {
   if (!config.username) throw new Error('check-mysql: username is required');
   if (mode === 'assert' && !config.query) throw new Error('check-mysql: query is required in assert mode');
 
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
+  // Always plain at dial: MySQL switches to TLS in band, after this plugin has
+  // written the SSLRequest the host would have to invent.
+  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
     const reader = rt.createReader(conn);
     const greetingPacket = readPacket(reader);
     if (!greetingPacket) throw new Error('no MySQL handshake received');
     const greeting = parseGreeting(greetingPacket.payload);
 
-    const auth = authenticate(conn, reader, greeting, config);
-    if (auth.degraded) {
-      return {
-        ok: true,
-        latencyMs: host.util.now() - started,
-        message:
-          'degraded: server asked for ' +
-          auth.plugin +
-          ' full authentication, which needs an RSA-encrypted password the sandbox cannot produce; handshake-level liveness only (server ' +
-          greeting.serverVersion +
-          ')',
-      };
-    }
+    const auth = authenticate(conn, reader, greeting, config, target);
+    const overTls = auth.tls ? ' over ' + auth.tls.version + (auth.tls.verified ? '' : ' (certificate not verified)') : '';
 
     const sql = mode === 'assert' ? String(config.query) : 'SELECT 1';
     const result = runQuery(conn, reader, sql, maxRows);
@@ -319,7 +408,7 @@ function check(ctx) {
       return {
         ok: true,
         latencyMs: host.util.now() - started,
-        message: 'authenticated to ' + greeting.serverVersion + ' and ran SELECT 1',
+        message: 'authenticated to ' + greeting.serverVersion + ' and ran SELECT 1' + overTls,
       };
     }
 
