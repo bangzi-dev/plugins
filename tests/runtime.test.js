@@ -7,13 +7,16 @@ const path = require('node:path');
 
 const { createMockHost } = require('@bangzi-dev/devkit/mock-host');
 
-const RUNTIME_FILE = path.join(__dirname, '..', 'runtime', 'index.js');
+const RUNTIME_FILE = path.join(__dirname, '..', 'runtime', 'index.ts');
 
 // The runtime reaches for the injected `host` global, so it has to be evaluated
-// the way the sandbox evaluates it rather than required.
+// the way the sandbox evaluates it rather than required. Its source is TypeScript,
+// and the sandbox reads plain ES5, so the annotations come off first — the same
+// stripping `bun run build` performs on the way to a plugin's entry.
 function loadRuntime(host) {
+  const source = new Bun.Transpiler({ loader: 'ts' }).transformSync(fs.readFileSync(RUNTIME_FILE, 'utf8'));
   const scope = { exports: {} };
-  new Function('module', 'exports', 'host', fs.readFileSync(RUNTIME_FILE, 'utf8'))(scope, scope.exports, host);
+  new Function('module', 'exports', 'host', source)(scope, scope.exports, host);
   return scope.exports;
 }
 

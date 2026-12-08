@@ -2,14 +2,20 @@
 //
 // This file is never loaded on its own: the host reads exactly one self-contained
 // script per plugin, so scripts/build.js bundles it into each package's index.js
-// with `bun build --format=cjs --target=browser`. The source here is therefore
-// CommonJS and synchronous — the host sandbox has no promises, no require and no
-// entropy of its own, and the bundler does not downlevel async functions.
+// with `bun build --format=cjs --target=browser`. The source is therefore written
+// as CommonJS (see the `export =` at the bottom) and is synchronous — the host
+// sandbox has no promises, no require and no entropy of its own, and the bundler
+// does not downlevel async functions.
 //
 // Everything that speaks to the host goes through the injected `host` global. It
 // is a free variable on purpose: the bundle is evaluated as
 // `new Function('module', 'exports', 'host', source)`, so the wrapper module
 // bun generates for this file still closes over it.
+
+// Protocols move bytes, and the sandbox hands out no typed array to hold them: a
+// packet is an array of 0..255 integers everywhere in here, and the base64 a
+// connection actually carries only appears at its edge.
+type Bytes = number[];
 
 // ---------------------------------------------------------------------------
 // Limits
@@ -34,14 +40,14 @@ const HEX_ALPHABET = '0123456789abcdef';
 
 // host.crypto takes one UTF-16 code unit per byte and refuses anything above 255,
 // so binary data has to be flattened before it is hashed or written.
-function byteString(bytes) {
+function byteString(bytes: Bytes): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
   return out;
 }
 
-function utf8Encode(text) {
-  const out = [];
+function utf8Encode(text: string): Bytes {
+  const out: Bytes = [];
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);
     if (c < 0x80) {
@@ -60,7 +66,7 @@ function utf8Encode(text) {
   return out;
 }
 
-function utf8Decode(bytes) {
+function utf8Decode(bytes: Bytes): string {
   let out = '';
   let i = 0;
   while (i < bytes.length) {
@@ -80,32 +86,32 @@ function utf8Decode(bytes) {
   return out;
 }
 
-function hexEncode(bytes) {
+function hexEncode(bytes: Bytes): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += HEX_ALPHABET.charAt(bytes[i] >> 4) + HEX_ALPHABET.charAt(bytes[i] & 15);
   return out;
 }
 
-function hexDecode(hex) {
-  const out = [];
+function hexDecode(hex: string): Bytes {
+  const out: Bytes = [];
   for (let i = 0; i + 1 < hex.length; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
   return out;
 }
 
 // The host renders base64 as a byte string, protocol code works on byte arrays.
-function base64Encode(bytes) {
+function base64Encode(bytes: Bytes): string {
   return host.crypto.base64encode(byteString(bytes));
 }
 
-function base64Decode(text) {
+function base64Decode(text: string): Bytes {
   const bytes = host.crypto.base64decode(String(text));
-  const out = [];
+  const out: Bytes = [];
   for (let i = 0; i < bytes.length; i++) out.push(bytes.charCodeAt(i));
   return out;
 }
 
-function xorBytes(a, b) {
-  const out = [];
+function xorBytes(a: Bytes, b: Bytes): Bytes {
+  const out: Bytes = [];
   for (let i = 0; i < a.length; i++) out.push(a[i] ^ (i < b.length ? b[i] : 0));
   return out;
 }
@@ -113,9 +119,9 @@ function xorBytes(a, b) {
 // xorBytes reads past the end of the mask as zero, which is what a fixed-length
 // comparison wants. An authentication plugin that hides a password under a
 // shorter nonce has to replay the nonce instead, so the two stay separate.
-function xorCyclic(bytes, key) {
+function xorCyclic(bytes: Bytes, key: Bytes): Bytes {
   if (!key || !key.length) throw new Error('xorCyclic: key must not be empty');
-  const out = [];
+  const out: Bytes = [];
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i] ^ key[i % key.length]);
   return out;
 }
@@ -126,19 +132,19 @@ function xorCyclic(bytes, key) {
 
 // The hash functions take a byte string, the HMAC keys are byte arrays.
 
-function hmacBytes(key, message) {
+function hmacBytes(key: Bytes, message: Bytes): Bytes {
   return hexDecode(host.crypto.hmacSha256(byteString(key), byteString(message), 'hex'));
 }
 
-function sha256Bytes(value) {
+function sha256Bytes(value: string): Bytes {
   return hexDecode(host.crypto.sha256(value, 'hex'));
 }
 
-function sha1Bytes(value) {
+function sha1Bytes(value: string): Bytes {
   return hexDecode(host.crypto.sha1(value, 'hex'));
 }
 
-function md5Hex(value) {
+function md5Hex(value: string): string {
   return host.crypto.md5(value, 'hex');
 }
 
@@ -146,7 +152,7 @@ function md5Hex(value) {
 // ciphertext bytes. The hash names the caller's protocol rather than defaulting
 // to the strongest option, because a server that checks SHA-1 cannot be upgraded
 // from here — it would only produce bytes it refuses.
-function rsaEncrypt(publicKeyPem, bytes, hashName) {
+function rsaEncrypt(publicKeyPem: string, bytes: Bytes, hashName: 'sha1' | 'sha256'): Bytes {
   const cipher = host.crypto.rsaEncrypt(String(publicKeyPem), byteString(bytes), hashName, 'base64');
   return base64Decode(cipher);
 }
@@ -160,7 +166,7 @@ function rsaEncrypt(publicKeyPem, bytes, hashName) {
 // text and nothing else. The check belongs here so the wording stays the same
 // across packages; the advice belongs to the caller, which knows which account
 // type or configuration field is in reach.
-function requireHostApi(available, capability, advice) {
+function requireHostApi(available: unknown, capability: string, advice: string): void {
   if (available) return;
   throw new Error('this bangzi does not provide ' + capability + ' — ' + advice);
 }
@@ -168,7 +174,7 @@ function requireHostApi(available, capability, advice) {
 // Upgrade an already-open connection, which is how a protocol that negotiates
 // encryption in band gets it. `field` names the configuration option that asked
 // for the upgrade, so the message can point at the one thing to turn off.
-function startTls(conn, options, field) {
+function startTls(conn: HostNetConnection, options: HostNetStartTlsOptions, field: string): HostNetTLSInfo {
   requireHostApi(
     typeof conn.startTls === 'function',
     'a TLS upgrade on an open connection',
@@ -187,27 +193,27 @@ function startTls(conn, options, field) {
 // rows are big-endian while their packet headers are little-endian, and MongoDB
 // is little-endian throughout. A bare readInt32 invites the wrong copy.
 
-function readInt32BE(bytes, offset) {
+function readInt32BE(bytes: Bytes, offset: number): number {
   return (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 }
 
-function readUint32BE(bytes, offset) {
+function readUint32BE(bytes: Bytes, offset: number): number {
   return readInt32BE(bytes, offset) >>> 0;
 }
 
-function readInt32LE(bytes, offset) {
+function readInt32LE(bytes: Bytes, offset: number): number {
   return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
 }
 
-function readUint32LE(bytes, offset) {
+function readUint32LE(bytes: Bytes, offset: number): number {
   return readInt32LE(bytes, offset) >>> 0;
 }
 
-function readInt64LE(bytes, offset) {
+function readInt64LE(bytes: Bytes, offset: number): number {
   return readInt32LE(bytes, offset + 4) * 4294967296 + readUint32LE(bytes, offset);
 }
 
-function readDoubleLE(bytes, offset) {
+function readDoubleLE(bytes: Bytes, offset: number): number {
   const low = readUint32LE(bytes, offset);
   const high = readUint32LE(bytes, offset + 4);
   const sign = high & 0x80000000 ? -1 : 1;
@@ -218,19 +224,19 @@ function readDoubleLE(bytes, offset) {
   return sign * (mantissa + 4503599627370496) * Math.pow(2, exponent - 1075);
 }
 
-function pushUint32BE(out, value) {
+function pushUint32BE(out: Bytes, value: number): void {
   out.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
 }
 
-function pushUint32LE(out, value) {
+function pushUint32LE(out: Bytes, value: number): void {
   out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
 }
 
-function int32LE(value) {
+function int32LE(value: number): Bytes {
   return [value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff];
 }
 
-function pushCString(out, text) {
+function pushCString(out: Bytes, text: string): void {
   const bytes = utf8Encode(text);
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i]);
   out.push(0);
@@ -239,7 +245,7 @@ function pushCString(out, text) {
 // A configuration field the console renders as a one-line input cannot carry the
 // line breaks a PEM needs, and pasting into one drops them silently, so an
 // escaped newline is taken as the spelling of one.
-function normalizePem(text) {
+function normalizePem(text: string): string {
   return String(text).replace(/\\n/g, '\n');
 }
 
@@ -255,30 +261,41 @@ function normalizePem(text) {
 // Endianness stays in the method name for the reason the read helpers carry it:
 // these protocols are mixed, MySQL's packet header is little-endian while
 // PostgreSQL's row data is big-endian.
-function createCursor(bytes) {
+interface Cursor {
+  remaining(): number;
+  atEnd(): boolean;
+  skip(count: number): void;
+  byte(): number;
+  uint16LE(): number;
+  uint16BE(): number;
+  uint32LE(): number;
+  int32BE(): number;
+  bytes(count: number): Bytes;
+  text(count: number): string;
+  /** A NUL terminated string, which is how every protocol here carries a name. */
+  cstr(): string;
+}
+
+function createCursor(bytes: Bytes): Cursor {
   let offset = 0;
 
-  function take(count) {
+  function take(count: number): Bytes {
     const out = bytes.slice(offset, offset + count);
     offset += count;
     return out;
   }
 
-  // Endianness stays in the method name for the reason the read helpers carry
-  // it: these protocols are mixed, and a bare int32() is how a big-endian row
-  // length ends up read little-endian.
   return {
     remaining: function () { return bytes.length - offset; },
     atEnd: function () { return offset >= bytes.length; },
-    skip: function (count) { offset += count; },
+    skip: function (count: number) { offset += count; },
     byte: function () { return bytes[offset++]; },
     uint16LE: function () { const v = bytes[offset] | (bytes[offset + 1] << 8); offset += 2; return v; },
     uint16BE: function () { const v = (bytes[offset] << 8) | bytes[offset + 1]; offset += 2; return v; },
     uint32LE: function () { const v = readUint32LE(bytes, offset); offset += 4; return v; },
     int32BE: function () { const v = readInt32BE(bytes, offset); offset += 4; return v; },
     bytes: take,
-    text: function (count) { return utf8Decode(take(count)); },
-    // A NUL terminated string, which is how every protocol here carries a name.
+    text: function (count: number) { return utf8Decode(take(count)); },
     cstr: function () {
       let end = offset;
       while (end < bytes.length && bytes[end] !== 0) end++;
@@ -291,7 +308,7 @@ function createCursor(bytes) {
 
 // Trailing NUL padding shows up on auth data and on the terminator of a string
 // list, where the count that follows it is the length without the padding.
-function trimTrailingNul(bytes) {
+function trimTrailingNul(bytes: Bytes): Bytes {
   const out = bytes.slice();
   while (out.length > 0 && out[out.length - 1] === 0) out.pop();
   return out;
@@ -303,14 +320,18 @@ function trimTrailingNul(bytes) {
 
 // host.net.connect hands back base64 chunks of an arbitrary length, and every
 // protocol here needs "give me exactly n bytes" plus a scan for a delimiter.
-// `conn` is the host connection; opts.maxBufferBytes bounds what is retained.
-function createReader(conn, opts) {
+interface PacketReader {
+  /** The next `n` bytes, or null once the peer has closed. */
+  readExact(n: number): Bytes | null;
+}
+
+function createReader(conn: HostNetConnection, opts?: { maxBufferBytes?: number }): PacketReader {
   const cap = (opts && opts.maxBufferBytes) || MAX_MESSAGE_BYTES;
-  let buffer = [];
+  let buffer: Bytes = [];
   let offset = 0;
   let eof = false;
 
-  function fill(n) {
+  function fill(n: number): boolean {
     if (n > cap) {
       throw new Error('read window of ' + n + ' bytes exceeds the ' + cap + ' byte plugin limit');
     }
@@ -335,7 +356,7 @@ function createReader(conn, opts) {
   }
 
   return {
-    readExact: function (n) {
+    readExact: function (n: number) {
       if (n === 0) return [];
       if (!fill(n)) return null;
       const out = buffer.slice(offset, offset + n);
@@ -355,7 +376,7 @@ function createReader(conn, opts) {
 
 // A target arrives as "host", "host:port" or a URL-ish string with credentials
 // and a path that the check does not use. IPv6 has to stay bracket-aware.
-function parseTarget(target, defaultPort) {
+function parseTarget(target: string, defaultPort: number): { host: string; port: number } {
   let text = String(target || '').trim();
   const scheme = text.indexOf('://');
   if (scheme >= 0) text = text.slice(scheme + 3);
@@ -385,7 +406,7 @@ function parseTarget(target, defaultPort) {
 
 // The scheduler gives a plugin its deadline; a check that outlives it is killed
 // anyway, so clamping keeps the timeout honest instead of optimistic.
-function clampTimeoutMs(ctx) {
+function clampTimeoutMs(ctx: { timeoutMs?: number } | null | undefined): number {
   return Math.min((ctx && ctx.timeoutMs) || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
 }
 
@@ -396,8 +417,8 @@ function clampTimeoutMs(ctx) {
 // The math is shared, the envelope is not: PostgreSQL carries these strings in
 // plain 'p' messages, MongoDB wraps them in BSON OP_MSG commands.
 
-function parseScram(text) {
-  const out = {};
+function parseScram(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
   const parts = text.split(',');
   for (let i = 0; i < parts.length; i++) {
     const eq = parts[i].indexOf('=');
@@ -407,7 +428,7 @@ function parseScram(text) {
 }
 
 // PBKDF2 with a single 32-byte block: U1 = HMAC(pw, salt || INT32BE(1)).
-function pbkdf2Sha256(password, salt, iterations) {
+function pbkdf2Sha256(password: Bytes, salt: Bytes, iterations: number): Bytes {
   let u = hmacBytes(password, salt.concat([0, 0, 0, 1]));
   const out = u.slice();
   for (let i = 1; i < iterations; i++) {
@@ -418,20 +439,32 @@ function pbkdf2Sha256(password, salt, iterations) {
 }
 
 // RFC 5802 escapes "=" and "," inside the SASL username.
-function escapeSaslName(name) {
+function escapeSaslName(name: string): string {
   return String(name).replace(/=/g, '=3D').replace(/,/g, '=2C');
 }
 
 // 18 bytes render as 24 unpadded base64 characters, and the base64 alphabet is
 // legal in a nonce — only comma and colon are not. The sandbox has no entropy of
 // its own, so this has to come from the host.
-function scramNonce() {
+function scramNonce(): string {
   return host.crypto.randomBytes(18);
+}
+
+// The client's two nonces plus the signature it expects back, carried across the
+// three messages of a SCRAM exchange.
+interface ScramState {
+  clientNonce: string;
+  clientFirstBare: string;
+  serverSignature?: Bytes | null;
 }
 
 // state is { clientNonce, clientFirstBare }. Returns the client-final message
 // without proof, the raw proof bytes and the signature the server must echo.
-function scramFinal(state, serverFirst, password) {
+function scramFinal(state: ScramState, serverFirst: string, password: string): {
+  withoutProof: string;
+  clientProof: Bytes;
+  serverSignature: Bytes;
+} {
   const fields = parseScram(serverFirst);
   if (!fields.r || fields.r.indexOf(state.clientNonce) !== 0) throw new Error('SCRAM server nonce mismatch');
   if (!fields.s || !fields.i) throw new Error('SCRAM server-first message is incomplete');
@@ -460,7 +493,20 @@ function scramFinal(state, serverFirst, password) {
 // Result assertions
 // ---------------------------------------------------------------------------
 
-function compare(actual, operator, expected) {
+// What a check plugin hands back from its protocol decode, and the three
+// assertion fields every check's configSchema carries.
+interface QueryResult {
+  columns: string[];
+  rows: Bytes[] | unknown[][];
+}
+
+interface AssertionConfig {
+  expectColumn?: string | number;
+  expectOperator?: string;
+  expectValue?: string | number | null;
+}
+
+function compare(actual: unknown, operator: string, expected: string): boolean {
   const text = actual === null || actual === undefined ? '' : String(actual);
   switch (operator) {
     case 'eq':
@@ -490,7 +536,7 @@ function compare(actual, operator, expected) {
 
 // Asserts on the first row only: a bounded query has one interesting row, and
 // silently checking row 0 of many would make a passing check meaningless.
-function evaluateAssertion(config, result) {
+function evaluateAssertion(config: AssertionConfig, result: QueryResult): { ok: boolean; detail: string } {
   if (result.rows.length === 0) return { ok: false, detail: 'query returned no rows' };
 
   const row = result.rows[0];
@@ -517,7 +563,8 @@ function evaluateAssertion(config, result) {
   };
 }
 
-module.exports = {
+// The public surface a check plugin sees through `require(...)`.
+const runtime = {
   MAX_MESSAGE_BYTES: MAX_MESSAGE_BYTES,
   MAX_ROWS_LIMIT: MAX_ROWS_LIMIT,
   MAX_SCRAM_ITERATIONS: MAX_SCRAM_ITERATIONS,
@@ -568,3 +615,12 @@ module.exports = {
   compare: compare,
   evaluateAssertion: evaluateAssertion,
 };
+
+// `export =` is how TypeScript spells the CommonJS assignment this file needs:
+// both the bundler and the test's transpile step lower it to
+// `module.exports = runtime`. A bare `module.exports = {}` statement would leave
+// the file looking like a script to a type reader, so a plugin's `require()` of it
+// resolved to nothing, and an ESM `export` would resolve to a namespace that a
+// CommonJS entry cannot require at all — the bundler quietly turns that
+// `require()` into `{}`.
+export = runtime;
