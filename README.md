@@ -42,13 +42,14 @@ runtime dependencies**. Inside the sandboxed **goja** runtime there is no
 manifest permissions on every call.
 
 A package is `package.json`, `manifest.json`, an entry, and `README.md`; themes
-ship assets instead of an entry. The notifiers hand-write `index.js` and commit
-it. The four check plugins instead keep their source in `plugin.js` and generate
-`index.js` with `bun run build`, which inlines the byte helpers, socket reader,
-SCRAM math, and assertion comparison from [`runtime/`](runtime/) — a private
-workspace package that never reaches a tarball. The **artifact** is what
-validates and publishes: build before anything else, and never edit a generated
-`index.js` by hand.
+ship assets instead of an entry. Every code package is generated: its source is
+`plugin.ts` and `bun run build` writes `index.js`, which inlines the byte
+helpers, socket reader, SCRAM math, and assertion comparison from
+[`runtime/`](runtime/) — a private workspace package that never reaches a
+tarball. TypeScript is the only source language, so `bun run check:types` reads
+all of it against [`devkit/host.d.ts`](devkit/host.d.ts). The **artifact** is
+what validates and publishes: build before anything else, and never edit a
+generated `index.js` by hand.
 
 A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
 package root and list it in `package.json` `files`, or set `manifest.icon` to a
@@ -73,6 +74,10 @@ module.exports = {
 };
 ```
 
+That is what the host evaluates, and a `plugin.ts` reaches it with
+`export = plugin;` — the one form that both bundles to this assignment and types
+a `require()` of the shared runtime.
+
 Check plugins export `check(ctx)` and return `{ok, latencyMs, message}`; themes
 ship assets only (no JS, no entry, no permissions).
 
@@ -80,8 +85,9 @@ ship assets only (no JS, no entry, no permissions).
 
 ```bash
 bun install
-bun run build           # plugin.js -> index.js for the check plugins
+bun run build           # plugin.ts -> index.js for every code package
 bun run validate        # manifest, files whitelist, zero deps, network coverage
+bun run check:types     # `bun check` over the sandboxed sources, against host.d.ts
 bun run check:registry  # registry.json vs packages on disk
 bun run check:pack      # tarball contents vs the files the host accepts at install
 bun test                # a package's own tests live in its directory; `bun test <id>` runs one

@@ -74,6 +74,6 @@ to hand out: reach it over TLS with `tlsMode: "required"` instead.
 
 ## Development
 
-`index.js` is generated from `plugin.js` by `bun run build check-mysql` and is not
+`index.js` is generated from `plugin.ts` by `bun run build check-mysql` and is not
 committed, and `check.test.js` loads that artifact — so build before
 `bun test check-mysql`.

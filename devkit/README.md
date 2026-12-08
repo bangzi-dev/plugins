@@ -17,17 +17,19 @@ Plugin development kit for Bangzi.
 | `mock-host.js` | Node-compatible mock of `host.*`: in-memory config/KV, recording HTTP layer with scripted responses, real crypto, fake TCP/UDP servers |
 | `validate.js` | CLI that validates a plugin directory before you publish it |
 | `fake-servers.js` | In-process protocol doubles for check plugins: PostgreSQL, MySQL, MongoDB and Redis servers plus the server half of SCRAM-SHA-256 |
-| `../runtime/index.js` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
-| `../scripts/build.js` | bundles a check plugin's `plugin.js` into its `index.js` |
+| `../runtime/index.ts` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
+| `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` |
 
 ## Workflow
 
-1. Write the plugin: `package.json`, `manifest.json`, `README.md`, and the entry.
-   A notifier hand-writes `index.js`; a check plugin writes `plugin.js` against
-   the [shared runtime](#shared-runtime) and builds the entry from it:
+1. Write the plugin: `package.json`, `manifest.json`, `README.md`, and `plugin.ts`.
+   TypeScript is the only source language — a notifier that needs no helpers is
+   generated exactly like a check plugin that inlines the
+   [shared runtime](#shared-runtime) — and `bun run build` bundles the source into
+   the entry, which `bun run check:types` has already read:
 
    ```bash
-   bun run build check-mysql   # packages/check-mysql/plugin.js -> index.js
+   bun run build check-mysql   # packages/check-mysql/plugin.ts -> index.js
    ```
 
 2. Run `bunx bangzi-plugin-validate packages/<id>` (or `bun run validate` from the
@@ -135,9 +137,10 @@ process, so a protocol nonce or salt has to come from here.
 `runtime/` is a workspace package, `@bangzi-dev/plugin-runtime`, holding what every
 database check used to repeat: byte and integer codecs, digests, a buffered socket
 reader, SCRAM-SHA-256 math, target parsing, and the assertion operators. A check
-plugin requires it from `plugin.js`, and `bun run build` **inlines** it into
-`index.js`, so the published package is still the one self-contained file the
-sandbox loads. The runtime is private to this repository and is never published.
+plugin takes it with `import rt = require('@bangzi-dev/plugin-runtime')` in
+`plugin.ts`, and `bun run build` **inlines** it into `index.js`, so the published
+package is still the one self-contained file the sandbox loads. The runtime is
+private to this repository and is never published.
 
 | Group | Helpers |
 |---|---|
@@ -151,7 +154,7 @@ sandbox loads. The runtime is private to this repository and is never published.
 | limits | `MAX_MESSAGE_BYTES` `MAX_ROWS_LIMIT` `MAX_SCRAM_ITERATIONS` |
 
 Every helper takes and returns arrays of bytes, and reads `host` as the free
-global the sandbox injects — the same two rules a hand-written plugin follows.
+global the sandbox injects — the same two rules an entry source follows.
 That puts conditions on the manifest: anything digesting needs `crypto`, the
 reader needs `net`, and a helper is only as available as the host that added it —
 `host.crypto.randomBytes` came in 1.1, `host.crypto.rsaEncrypt` and
@@ -166,12 +169,15 @@ does not compare permissions.
 ### The build
 
 `scripts/build.js` runs `bun build` (`format: "cjs"`, `target: "browser"`) over
-`plugin.js` and refuses an artifact that breaks the contract: a forbidden token, a
+`plugin.ts` and refuses an artifact that breaks the contract: a forbidden token, a
 `require(` call, an ESM or interop shim the sandbox cannot execute, a missing
 `module.exports`, or a size outside the host's entry limit. That target and a
-CommonJS source are the only combination that stays plain sandbox code —
+CommonJS-shaped source are the only combination that stays plain sandbox code —
 `target: "bun"` injects `require`, `__dirname` and `__filename`, and an ESM source
-injects `__toCommonJS`. The bun version is pinned in both workflows, so a bundle
+injects `__toCommonJS`. For a `.ts` file, CommonJS-shaped means `export =` at the
+bottom and `import x = require(...)` for what it takes: give a file an ESM
+`export` and a bundle that requires it gets `({})` instead — silently, and with
+the audit passing. The bun version is pinned in both workflows, so a bundle
 changes when its source changes and not when the runner upgrades, and
 `tests/build-freshness.test.js` rebuilds every source and fails if the artifact on
 disk disagrees.

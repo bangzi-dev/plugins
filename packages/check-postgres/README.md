@@ -74,6 +74,6 @@ for more than 100000 iterations is rejected rather than stalling the worker.
 
 ## Development
 
-`index.js` is generated from `plugin.js` by `bun run build check-postgres` and is not
+`index.js` is generated from `plugin.ts` by `bun run build check-postgres` and is not
 committed, and `check.test.js` loads that artifact — so build before
 `bun test check-postgres`.

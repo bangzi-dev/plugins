@@ -55,6 +55,6 @@ with more than 1000 items are rejected so a check cannot flood the worker.
 
 ## Development
 
-`index.js` is generated from `plugin.js` by `bun run build check-redis` and is not
+`index.js` is generated from `plugin.ts` by `bun run build check-redis` and is not
 committed, and `check.test.js` loads that artifact — so build before
 `bun test check-redis`.
