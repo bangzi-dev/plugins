@@ -93,11 +93,18 @@ bunx bangzi-plugin-validate packages/dingtalk packages/feishu
 It checks:
 
 - manifest field rules (`id`, `name`, `version`, `hostApiVersion`, `kind`,
-  `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`)
+  `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`,
+  `icon`)
 - `hostApiVersion` accepts host API `1.0.0`
 - `package.json` version equals manifest version, official scope naming
 - zero runtime dependencies
-- the `files` whitelist (exactly the four plugin files, or theme assets)
+- the `files` whitelist (the four plugin files plus one icon, or theme assets)
+- a declared `manifest.icon` names an image that stays inside the package, exists
+  on disk and is listed in `files` — npm builds the tarball from `files`, so an
+  icon missing from it is dropped and the host then refuses the install
+- an SVG icon of a notifier or check uses a square `viewBox` (warning) — the
+  console crops it into a square tile, so a wide box gives the mark an uneven
+  optical size next to the others
 - entry file presence, syntax and `module.exports`
 - no Node/ESM APIs in the entry file
 - `permissions.network` covers every host the entry file references; a request

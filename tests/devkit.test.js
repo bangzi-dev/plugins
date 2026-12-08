@@ -87,7 +87,126 @@ describe('devkit validate', () => {
         },
       })
     );
-    expect(report.errors.join(' ')).toMatch(/files must be exactly/);
+    expect(report.errors.join(' ')).toMatch(/is not one of/);
+  });
+
+  test('a root logo is an allowed icon file', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'logo.svg'],
+        },
+        'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>',
+      })
+    );
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+  });
+
+  test('a mark in a wide box is warned about, not rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'logo.svg'],
+        },
+        'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 40"></svg>',
+      })
+    );
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.join(' ')).toContain('square viewBox');
+  });
+
+  test('a declared icon must ship in the package and in the files whitelist', () => {
+    const withIcon = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      hostApiVersion: '^1.0.0',
+      kind: 'notifier',
+      description: 'demo plugin',
+      entry: 'index.js',
+      icon: 'assets/icon.png',
+      permissions: { network: ['api.example.com'] },
+      configSchema: { type: 'object', properties: { token: { type: 'string' } } },
+    };
+
+    const missing = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
+        },
+        'manifest.json': withIcon,
+      })
+    );
+    expect(missing.errors.join(' ')).toMatch(/manifest.icon "assets\/icon.png" is missing/);
+    expect(missing.errors.join(' ')).toMatch(/files must list manifest.icon/);
+
+    const packed = writePlugin(tempDir(), {
+      'package.json': {
+        name: '@bangzi-dev/plugin-demo',
+        version: '1.0.0',
+        files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'assets/icon.png'],
+      },
+      'manifest.json': withIcon,
+    });
+    fs.mkdirSync(path.join(packed, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(packed, 'assets', 'icon.png'), 'not really a png');
+    expect(validateDir(packed).errors).toEqual([]);
+  });
+
+  test('an icon that leaves the package is rejected', () => {
+    const report = validateDir(
+      writePlugin(tempDir(), {
+        'manifest.json': {
+          id: 'demo',
+          name: 'Demo',
+          version: '1.0.0',
+          hostApiVersion: '^1.0.0',
+          kind: 'notifier',
+          description: 'demo plugin',
+          entry: 'index.js',
+          icon: '../shadow.svg',
+          permissions: { network: ['api.example.com'] },
+          configSchema: { type: 'object', properties: { token: { type: 'string' } } },
+        },
+      })
+    );
+    expect(report.errors.join(' ')).toMatch(/manifest.icon .*must stay inside the package directory/);
+  });
+
+  test('a theme may declare its logo outside the root convention', () => {
+    const dir = tempDir();
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'theme.css'), 'body { color: red; }\n');
+    fs.writeFileSync(path.join(dir, 'assets', 'brand.webp'), 'x');
+    fs.writeFileSync(path.join(dir, 'README.md'), '# Theme\n');
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: '@bangzi-dev/plugin-theme-y',
+        version: '1.0.0',
+        files: ['package.json', 'manifest.json', 'README.md', 'theme.css', 'assets/brand.webp'],
+      })
+    );
+    fs.writeFileSync(
+      path.join(dir, 'manifest.json'),
+      JSON.stringify({
+        id: 'theme-y',
+        name: 'Y',
+        version: '1.0.0',
+        hostApiVersion: '^1.0.0',
+        kind: 'theme',
+        description: 'y',
+        icon: 'assets/brand.webp',
+      })
+    );
+    expect(validateDir(dir).errors).toEqual([]);
   });
 
   test('a Node API in the entry file is rejected', () => {

@@ -16,13 +16,18 @@ const path = require('node:path');
 
 const HOST_API_VERSION = '1.0.0';
 const KINDS = ['notifier', 'check', 'theme'];
-const PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
+const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
+// The host serves manifest.icon, or a root logo.<ext> when the manifest stays
+// silent, so those are the only extra paths an icon may occupy. The list matches
+// manifest.LogoExtensions in the host: a file that installs can also be served.
+const ICON_EXTENSIONS = ['svg', 'png', 'webp', 'jpg', 'jpeg', 'gif'];
+const ICON_PATH = /^[A-Za-z0-9._@/-]+$/;
 const THEME_FILE_PATTERNS = [
   /^package\.json$/,
   /^manifest\.json$/,
   /^README\.md$/,
   /^theme\.css$/,
-  /^logo\.(svg|png|jpg|jpeg|webp)$/,
+  /^logo\.(svg|png|jpg|jpeg|webp|gif)$/,
   /^templates\/[A-Za-z0-9._/-]+$/,
 ];
 // Nothing below exists inside goja; a plugin that touches one of these simply
@@ -134,20 +139,76 @@ function coversEntry(entry, hostname) {
   return false;
 }
 
-function validateThemeFiles(files, report) {
+function extensionOf(file) {
+  const m = /\.([A-Za-z0-9]+)$/.exec(file);
+  return m ? m[1].toLowerCase() : '';
+}
+
+function isRootLogo(file) {
+  return /^logo\.[A-Za-z0-9]+$/.test(file) && ICON_EXTENSIONS.indexOf(extensionOf(file)) >= 0;
+}
+
+// Mirrors manifest.ValidateIconPath in the host. An icon becomes a URL path and a
+// filesystem read, so the rules that keep it inside the package are worth catching
+// here rather than at install time.
+function iconPathProblem(icon) {
+  if (typeof icon !== 'string' || icon === '') return 'must be a non-empty string';
+  if (icon.indexOf('\\') >= 0) return 'must not contain a backslash';
+  if (icon.indexOf('://') >= 0) return 'must be a file path, not a URL';
+  if (icon.charAt(0) === '/') return 'must be relative to the package root, not absolute';
+  // A path normalize would rewrite is refused rather than fixed, so the declared
+  // name and the shipped file cannot quietly drift apart.
+  if (path.posix.normalize(icon) !== icon) return 'must be a clean relative path such as logo.svg or assets/icon.png';
+  if (icon === '..' || icon.indexOf('../') === 0) return 'must stay inside the package directory';
+  if (!ICON_PATH.test(icon)) return 'must only contain letters, digits, dots, dashes, underscores, @ and slashes';
+  if (ICON_EXTENSIONS.indexOf(extensionOf(icon)) < 0) return 'must end in one of ' + ICON_EXTENSIONS.join(', ');
+  return null;
+}
+
+// The console crops an icon into a square tile, so a wide box or a mark that
+// bleeds to its edge gets a different optical size than its neighbours.
+// Simple Icons ship a tight 24x24 box: widen the viewBox around the artwork
+// rather than scaling the path.
+function svgIconProblem(svgText) {
+  const box = (svgText.match(/viewBox="([^"]+)"/) || [])[1];
+  if (!box) return ' must declare a viewBox';
+  const parts = box.trim().split(/[\s,]+/).map(Number);
+  if (parts.length !== 4 || parts.some((n) => !isFinite(n))) return ' has a malformed viewBox';
+  if (parts[2] !== parts[3]) return ' must use a square viewBox, with the mark near 76% of it';
+  return null;
+}
+
+// Only an SVG can be inspected without a renderer, and the root logo.svg
+// convention means the icon is often there even when the manifest stays silent.
+function validateIconGeometry(dir, manifest, report) {
+  const declared = typeof manifest.icon === 'string' && manifest.icon !== '' ? manifest.icon : 'logo.svg';
+  if (extensionOf(declared) !== 'svg') return;
+  const file = path.join(dir, declared);
+  if (!fs.existsSync(file)) return;
+  const problem = svgIconProblem(fs.readFileSync(file, 'utf8'));
+  if (problem) report.warnings.push(declared + problem);
+}
+
+function validateThemeFiles(files, manifest, report) {
   for (const file of files) {
-    if (!THEME_FILE_PATTERNS.some((re) => re.test(file))) {
-      report.errors.push('package.json files: "' + file + '" is not an allowed theme asset');
-    }
+    if (THEME_FILE_PATTERNS.some((re) => re.test(file))) continue;
+    if (file === manifest.icon) continue;
+    report.errors.push('package.json files: "' + file + '" is not an allowed theme asset');
   }
   if (files.indexOf('theme.css') < 0) report.errors.push('package.json files must list theme.css');
 }
 
-function validatePluginFiles(files, report) {
-  const expected = PLUGIN_FILES.slice().sort();
-  const actual = files.slice().sort();
-  if (expected.join('|') !== actual.join('|')) {
-    report.errors.push('package.json files must be exactly ' + expected.join(', ') + ' (got ' + actual.join(', ') + ')');
+function validatePluginFiles(files, manifest, report) {
+  const missing = REQUIRED_PLUGIN_FILES.filter((file) => files.indexOf(file) < 0);
+  if (missing.length > 0) {
+    report.errors.push('package.json files must include ' + missing.join(', ') + ' (got ' + files.join(', ') + ')');
+  }
+  for (const file of files) {
+    if (REQUIRED_PLUGIN_FILES.indexOf(file) >= 0) continue;
+    if (isRootLogo(file) || file === manifest.icon) continue;
+    report.errors.push(
+      'package.json files: "' + file + '" is not one of ' + REQUIRED_PLUGIN_FILES.join(', ') + ', logo.<image> or manifest.icon'
+    );
   }
 }
 
@@ -237,6 +298,10 @@ function validateManifestShape(manifest, report) {
       report.errors.push('manifest.timeoutMs must be a number between 1 and 30000');
     }
   }
+  if (manifest.icon !== undefined && manifest.icon !== '') {
+    const problem = iconPathProblem(manifest.icon);
+    if (problem) report.errors.push('manifest.icon ' + problem);
+  }
   return true;
 }
 
@@ -295,14 +360,28 @@ function validateDir(dir) {
   }
 
   const kind = manifest.kind;
+  // The host refuses an install whose declared icon is not in the tarball, which
+  // npm builds from the files whitelist, so both have to name the same file.
+  if (typeof manifest.icon === 'string' && manifest.icon !== '' && !iconPathProblem(manifest.icon)) {
+    if (!fs.existsSync(path.join(dir, manifest.icon))) {
+      report.errors.push('manifest.icon "' + manifest.icon + '" is missing from the package');
+    }
+    if (Array.isArray(pkg.files) && pkg.files.indexOf(manifest.icon) < 0) {
+      report.errors.push('package.json files must list manifest.icon "' + manifest.icon + '"');
+    }
+  }
   if (kind === 'theme') {
     if (manifest.entry !== undefined) report.errors.push('a theme manifest must not declare entry');
     if (manifest.configSchema !== undefined) report.errors.push('a theme manifest must not declare configSchema');
     if (manifest.permissions !== undefined) report.errors.push('a theme manifest must not declare permissions');
-    if (Array.isArray(pkg.files)) validateThemeFiles(pkg.files, report);
+    if (Array.isArray(pkg.files)) validateThemeFiles(pkg.files, manifest, report);
     if (!fs.existsSync(path.join(dir, 'theme.css'))) report.errors.push('theme.css is missing');
     return report;
   }
+
+  // A theme logo is a wordmark for the status page header, so only the marks
+  // that land in a console tile are held to the square.
+  validateIconGeometry(dir, manifest, report);
 
   if (manifest.entry === undefined) report.errors.push('manifest.entry is required');
   const network = manifest.permissions && manifest.permissions.network;
@@ -325,7 +404,7 @@ function validateDir(dir) {
     report.errors.push('manifest.configSchema must be a JSON Schema object with properties');
   }
 
-  if (Array.isArray(pkg.files)) validatePluginFiles(pkg.files, report);
+  if (Array.isArray(pkg.files)) validatePluginFiles(pkg.files, manifest, report);
   if (manifest.entry) validateEntry(dir, manifest, report);
 
   return report;
@@ -376,6 +455,6 @@ function main(argv) {
   process.exit(failed > 0 ? 1 : 0);
 }
 
-module.exports = { validateDir, satisfies, coversEntry, extractHosts };
+module.exports = { validateDir, satisfies, coversEntry, extractHosts, iconPathProblem, ICON_EXTENSIONS };
 
 if (require.main === module) main(process.argv.slice(2));
