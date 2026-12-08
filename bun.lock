@@ -6,6 +6,7 @@
       "name": "bangzi-plugins",
       "devDependencies": {
         "@bangzi-dev/devkit": "workspace:*",
+        "@bangzi-dev/plugin-runtime": "workspace:*",
       },
     },
     "devkit": {
@@ -29,7 +30,7 @@
     },
     "packages/check-postgres": {
       "name": "@bangzi-dev/plugin-check-postgres",
-      "version": "1.0.0",
+      "version": "1.1.0",
     },
     "packages/check-redis": {
       "name": "@bangzi-dev/plugin-check-redis",
@@ -71,6 +72,10 @@
       "name": "@bangzi-dev/plugin-wecom",
       "version": "1.0.0",
     },
+    "runtime": {
+      "name": "@bangzi-dev/plugin-runtime",
+      "version": "1.0.0",
+    },
   },
   "packages": {
     "@bangzi-dev/devkit": ["@bangzi-dev/devkit@workspace:devkit"],
@@ -90,6 +95,8 @@
     "@bangzi-dev/plugin-email": ["@bangzi-dev/plugin-email@workspace:packages/email"],
 
     "@bangzi-dev/plugin-feishu": ["@bangzi-dev/plugin-feishu@workspace:packages/feishu"],
+
+    "@bangzi-dev/plugin-runtime": ["@bangzi-dev/plugin-runtime@workspace:runtime"],
 
     "@bangzi-dev/plugin-serverchan": ["@bangzi-dev/plugin-serverchan@workspace:packages/serverchan"],
 

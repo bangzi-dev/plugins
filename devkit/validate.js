@@ -455,6 +455,15 @@ function main(argv) {
   process.exit(failed > 0 ? 1 : 0);
 }
 
-module.exports = { validateDir, satisfies, coversEntry, extractHosts, iconPathProblem, ICON_EXTENSIONS };
+module.exports = {
+  validateDir,
+  satisfies,
+  coversEntry,
+  extractHosts,
+  iconPathProblem,
+  stripCommentsAndStrings,
+  ICON_EXTENSIONS,
+  FORBIDDEN_TOKENS,
+};
 
 if (require.main === module) main(process.argv.slice(2));

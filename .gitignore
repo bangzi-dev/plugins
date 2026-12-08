@@ -2,3 +2,10 @@ node_modules/
 .DS_Store
 *.log
 *.tgz
+
+# Generated bundles. These packages keep their code in plugin.js and ship the
+# single self-contained index.js that scripts/build.js produces from it.
+/packages/check-postgres/index.js
+/packages/check-mysql/index.js
+/packages/check-redis/index.js
+/packages/check-mongodb/index.js

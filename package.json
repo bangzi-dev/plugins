@@ -10,14 +10,18 @@
   },
   "workspaces": [
     "devkit",
-    "packages/*"
+    "packages/*",
+    "runtime"
   ],
   "scripts": {
+    "build": "bun run scripts/build.js",
     "validate": "bunx bangzi-plugin-validate --all",
     "check:registry": "bun run scripts/check-registry.js",
+    "check:pack": "bun run scripts/check-pack.js",
     "test": "bun test"
   },
   "devDependencies": {
-    "@bangzi-dev/devkit": "workspace:*"
+    "@bangzi-dev/devkit": "workspace:*",
+    "@bangzi-dev/plugin-runtime": "workspace:*"
   }
 }
