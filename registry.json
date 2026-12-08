@@ -56,7 +56,7 @@
     {
       "id": "check-redis",
       "name": "Redis Check",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "description": "Check a Redis server over RESP: optional AUTH (including the ACL user form), PING and an optional assertion command",
       "author": "bangzi-dev",
       "npmPackage": "@bangzi-dev/plugin-check-redis",

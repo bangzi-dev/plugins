@@ -47,4 +47,59 @@ describe('check-redis', () => {
       checkWith('127.0.0.1:6379', { password: 'bad' }, servers.redisServer({ badPassword: true }))
     ).toThrow(/WRONGPASS/);
   });
+
+  // A double that never registers onTls does not speak TLS, so the upgrade fails
+  // rather than "succeeding" against a peer that never agreed.
+  function tlsRoute(route, upgrades, order) {
+    return (ctl) => {
+      ctl.onTls((options) => {
+        upgrades.push(options);
+        order.push('tls');
+        return { version: 'TLS 1.3', cipher: 'TLS_AES_128_GCM_SHA256', verified: !options.skipVerify };
+      });
+      ctl.onWrite(() => order.push('write'));
+      route(ctl);
+    };
+  }
+
+  test('tlsMode upgrades the socket before the first RESP byte', () => {
+    const upgrades = [];
+    const order = [];
+    const { result, host } = checkWith(
+      '127.0.0.1:6379',
+      { password: 's3cret', tlsMode: 'required' },
+      tlsRoute(servers.redisServer({}), upgrades, order)
+    );
+    expect(order[0]).toBe('tls');
+    expect(upgrades.length).toBe(1);
+    expect(upgrades[0].skipVerify).toBe(true);
+    expect(host.mock.tlsUpgrades[0]).toMatchObject({ host: '127.0.0.1', port: 6379 });
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain('over TLS 1.3 (certificate not verified)');
+  });
+
+  test('verify-full sends the anchor and the name it checks', () => {
+    const upgrades = [];
+    const { result } = checkWith(
+      '127.0.0.1:6379',
+      {
+        password: 's3cret',
+        tlsMode: 'verify-full',
+        tlsRootCert: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n',
+        tlsServerName: 'cache.example.com',
+      },
+      tlsRoute(servers.redisServer({}), upgrades, [])
+    );
+    expect(upgrades[0].skipVerify).toBeFalsy();
+    expect(upgrades[0].serverName).toBe('cache.example.com');
+    expect(upgrades[0].rootPem).toContain('BEGIN CERTIFICATE');
+    expect(result.message).toContain('over TLS 1.3');
+    expect(result.message).not.toContain('not verified');
+  });
+
+  test('a peer that does not speak TLS fails the check', () => {
+    expect(() =>
+      checkWith('127.0.0.1:6379', { password: 's3cret', tlsMode: 'required' }, servers.redisServer({}))
+    ).toThrow(/does not accept a TLS upgrade/);
+  });
 });

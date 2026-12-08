@@ -27,7 +27,9 @@ ACL SETUSER bangzi on >a-long-random-password ~health:* +ping +get +select
 | ACL username | no | Leave empty for the legacy password-only `AUTH` |
 | Password | no | Sent as `AUTH [user] pass` |
 | Database index | no | Sent as `SELECT n` after authentication |
-| Use TLS | no | The host terminates TLS; the plugin still speaks plain RESP |
+| TLS | no | `off` (default), `required`, `verify-ca`, `verify-full` |
+| TLS CA certificate | for `verify-*` | PEM bundle the server certificate must build to; replaces the system trust store |
+| TLS server name | no | The identity the certificate is checked against; defaults to the target host |
 | Mode | no | `ping` or `assert` |
 | Assertion command | in `assert` mode | Space-separated, e.g. `GET health:status` |
 | Expected reply | no | Compared against the reply rendered as text |
@@ -45,6 +47,15 @@ with more than 1000 items are rejected so a check cannot flood the worker.
   RESP2 — which is exactly what the parser implements.
 - Errors (`-ERR ...`, `-WRONGPASS ...`, `-NOAUTH ...`) are turned into a failed
   check with the server's own message.
+- A `tls://` listener is reached by dialling plaintext and upgrading before the
+  first RESP byte, which is where `tlsRootCert` and `tlsServerName` live: the
+  host takes those options on the upgrade call, not on connect. Nothing is on
+  the wire when the upgrade happens, so the client still speaks first, and
+  `AUTH` runs inside the encrypted record layer. Needs bangzi 1.2; on an older
+  host the check fails and names the field to turn off.
+- `verify-ca` behaves as `verify-full`, as in `check-mysql`: the host always
+  checks the name it verifies against, so a certificate whose names do not cover
+  the target fails rather than passing on the chain alone.
 
 ## Notes
 

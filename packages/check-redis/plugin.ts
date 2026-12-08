@@ -13,6 +13,7 @@ import rt = require('@bangzi-dev/plugin-runtime');
 
 type Bytes = number[];
 type PacketReader = ReturnType<typeof rt.createReader>;
+type Target = ReturnType<typeof rt.parseTarget>;
 
 const DEFAULT_PORT = 6379;
 const MAX_REPLY_BYTES = 65536;
@@ -23,11 +24,12 @@ interface RedisConfig {
   username?: string;
   password?: string;
   database?: number | string;
-  tls?: boolean;
+  tlsMode?: 'off' | 'required' | 'verify-ca' | 'verify-full';
+  tlsRootCert?: string;
+  tlsServerName?: string;
   mode?: 'ping' | 'assert';
   command?: string;
   expectReply?: string;
-
 }
 
 // A RESP reply, flattened: the server only ever sends these six shapes.
@@ -115,6 +117,29 @@ function command(conn: HostNetConnection, reader: PacketReader, args: unknown[])
   return reply;
 }
 
+// A tls:// redis listener switches to TLS before the first protocol byte, but the
+// host only accepts a CA bundle and a server name on the upgrade call, so the
+// plugin dials plaintext and upgrades immediately. Nothing has been written yet,
+// so the client still speaks first, which is what the listener expects, and AUTH
+// goes over the encrypted record layer rather than in front of it.
+function negotiateTls(conn: HostNetConnection, config: RedisConfig, target: Target): HostNetTLSInfo | null {
+  const mode = config.tlsMode || 'off';
+  if (mode === 'off') return null;
+
+  const options: HostNetStartTlsOptions = {};
+  if (mode === 'required') {
+    // Encryption without authentication: a private deployment with no
+    // distribution channel for its CA still gets an encrypted probe.
+    options.skipVerify = true;
+  } else {
+    // The host always checks the name it verifies against, so verify-ca cannot
+    // mean "chain only" here — it behaves as verify-full, as in check-mysql.
+    if (config.tlsRootCert) options.rootPem = rt.normalizePem(config.tlsRootCert);
+    options.serverName = String(config.tlsServerName || target.host);
+  }
+  return rt.startTls(conn, options, 'tlsMode');
+}
+
 function check(ctx: BangziCheckContext): BangziCheckResult {
   const started = host.util.now();
   const config = ((ctx && ctx.config) || {}) as RedisConfig;
@@ -124,8 +149,10 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
 
   if (mode === 'assert' && !config.command) throw new Error('check-redis: command is required in assert mode');
 
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
+  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
+    const tls = negotiateTls(conn, config, target);
+    const overTls = tls ? ' over ' + tls.version + (tls.verified ? '' : ' (certificate not verified)') : '';
     // The reply cap already bounds one bulk string; the two trailing CRLF bytes
     // are part of the same read, so the reader gets the room to finish it.
     const reader = rt.createReader(conn, { maxBufferBytes: MAX_REPLY_BYTES + 2 });
@@ -145,7 +172,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
       return {
         ok: text.toUpperCase() === 'PONG',
         latencyMs: host.util.now() - started,
-        message: 'PING answered ' + text,
+        message: 'PING answered ' + text + overTls,
       };
     }
 
@@ -161,7 +188,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
     return {
       ok: ok,
       latencyMs: host.util.now() - started,
-      message: (ok ? 'assertion passed: ' : 'assertion failed: ') + cleaned.join(' ') + ' = ' + actual + ' (expected ' + expected + ')',
+      message: (ok ? 'assertion passed: ' : 'assertion failed: ') + cleaned.join(' ') + ' = ' + actual + ' (expected ' + expected + ')' + overTls,
     };
   } finally {
     conn.close();
