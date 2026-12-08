@@ -31,4 +31,13 @@ describe('registry.json', () => {
       expect(entry.source).toBe('official');
     }
   });
+
+  test('every declared icon is a file the index can serve', () => {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+    const withIcon = registry.plugins.filter((entry) => entry.icon);
+    expect(withIcon.length).toBeGreaterThan(0);
+    for (const entry of withIcon) {
+      expect(fs.existsSync(path.join(ROOT, entry.icon))).toBe(true);
+    }
+  });
 });

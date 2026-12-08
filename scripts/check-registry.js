@@ -8,6 +8,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { iconPathProblem } = require('@bangzi-dev/devkit/validate');
+
 const ROOT = path.resolve(__dirname, '..');
 const REQUIRED_FIELDS = [
   'id',
@@ -66,6 +68,18 @@ function checkRegistry() {
     }
     if (seen.has(entry.id)) errors.push('registry.json: duplicate id "' + entry.id + '"');
     seen.add(entry.id);
+
+    // The icon is optional and relative to the index itself, which is what lets a
+    // mirror of registry.json keep resolving. The host only ever builds a URL on
+    // the index origin, so the file has to be in this repository.
+    if (entry.icon !== undefined && entry.icon !== '') {
+      const problem = iconPathProblem(entry.icon);
+      if (problem) {
+        errors.push('registry.json: entry "' + entry.id + '" icon ' + problem);
+      } else if (!fs.existsSync(path.join(ROOT, entry.icon))) {
+        errors.push('registry.json: entry "' + entry.id + '" icon "' + entry.icon + '" has no file in the repository');
+      }
+    }
 
     if (entry.source !== 'official') continue;
 

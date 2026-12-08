@@ -24,7 +24,8 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
+      "icon": "packages/check-mongodb/logo.svg"
     },
     {
       "id": "check-mysql",
@@ -36,7 +37,8 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql",
+      "icon": "packages/check-mysql/logo.svg"
     },
     {
       "id": "check-postgres",
@@ -48,7 +50,8 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres",
+      "icon": "packages/check-postgres/logo.svg"
     },
     {
       "id": "check-redis",
@@ -60,7 +63,8 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis",
+      "icon": "packages/check-redis/logo.svg"
     },
     {
       "id": "dingtalk",
@@ -72,7 +76,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
+      "icon": "packages/dingtalk/logo.svg"
     },
     {
       "id": "email",
@@ -120,7 +125,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
+      "icon": "packages/telegram/logo.svg"
     },
     {
       "id": "theme-aurora",
@@ -132,7 +138,8 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora",
+      "icon": "packages/theme-aurora/logo.svg"
     },
     {
       "id": "theme-paper",
@@ -144,7 +151,8 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper",
+      "icon": "packages/theme-paper/logo.svg"
     },
     {
       "id": "theme-terminal",
@@ -156,7 +164,8 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
+      "icon": "packages/theme-terminal/logo.svg"
     },
     {
       "id": "wecom",
