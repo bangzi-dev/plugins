@@ -102,4 +102,26 @@ describe('check-redis', () => {
       checkWith('127.0.0.1:6379', { password: 's3cret', tlsMode: 'required' }, servers.redisServer({}))
     ).toThrow(/does not accept a TLS upgrade/);
   });
+
+  test('a refused dial reports the reason instead of the worker stack', () => {
+    // goja hands a failed host call back as a GoError: the message is Go's own text and
+    // the stack belongs to the host, which is what rt.connect exists to keep out.
+    const refused = function () {
+      const cause = new Error('host: connect 127.0.0.1:6399: dial tcp 127.0.0.1:6399: connect: connection refused');
+      cause.name = 'GoError';
+      cause.stack = cause.message + '\n\tat github.com/dop251/goja/worker.(*worker).bind.func1 (native)';
+      throw cause;
+    };
+    const host = createMockHost({ net: { routes: { '127.0.0.1:6399': refused } } });
+    const { plugin } = loadPlugin(__dirname, host);
+    let shown = '';
+    try {
+      plugin.check({ target: '127.0.0.1:6399', config: {}, timeoutMs: 5000 });
+    } catch (err) {
+      shown = String(err.message);
+    }
+    expect(shown).toContain('connection refused');
+    expect(shown).not.toContain('host: connect');
+    expect(shown).not.toContain('github.com');
+  });
 });

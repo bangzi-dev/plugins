@@ -186,6 +186,68 @@ function startTls(conn: HostNetConnection, options: HostNetStartTlsOptions, fiel
 }
 
 // ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+
+// A host call that cannot complete throws a goja GoError: its `message` is Go's own
+// text and its value stringifies with the worker's frames after it, which is a stack
+// from the host's source sitting in an operator's incident. Keep the first line of the
+// message, without the `host: ` tag, and without the URL Go quotes inside it — a
+// webhook channel keeps its credential there.
+function hostErrorReason(cause: unknown): string {
+  const failure = (cause || {}) as { message?: unknown };
+  let message = String(failure.message || cause).split('\n')[0];
+  if (message.slice(0, 6) === 'host: ') message = message.slice(6);
+  const quoted = message.indexOf('": ');
+  if (quoted !== -1) return message.slice(quoted + 3);
+  // A one-word tag is the operation, which the sentence around it already names; a
+  // phrase (`options must be an object: …`) is the message itself, so it stays put.
+  const tag = /^[a-z]+: (.+)$/.exec(message);
+  return tag ? tag[1] : message;
+}
+
+// `what` says which operation was attempted on a handle that no longer carries the
+// address, so a failure names the socket it happened on.
+function hostCall<T>(what: string, run: () => T): T {
+  try {
+    return run();
+  } catch (cause) {
+    throw new Error(what + ': ' + hostErrorReason(cause));
+  }
+}
+
+// The dial every check plugin makes. `host: connect <address>: ...` already names the
+// address, so the reason is the whole sentence; the calls on the handle it returns do
+// not, so the handle is wrapped and adds it. `startTls` is copied only when the host
+// has it, so a caller's `requireHostApi` probe still sees the gap on an older bangzi.
+function connect(options: HostNetConnectOptions): HostNetConnection {
+  const label = options.host + ':' + options.port;
+  let conn: HostNetConnection;
+  try {
+    conn = host.net.connect(options);
+  } catch (cause) {
+    throw new Error(hostErrorReason(cause));
+  }
+  const guarded: Partial<HostNetConnection> = {
+    read: function (n: number) {
+      return hostCall('read from ' + label, function () { return conn.read(n); });
+    },
+    write: function (bytes: string) {
+      return hostCall('write to ' + label, function () { return conn.write(bytes); });
+    },
+    close: function () {
+      hostCall('close of ' + label, function () { conn.close(); });
+    },
+  };
+  if (typeof conn.startTls === 'function') {
+    guarded.startTls = function (options?: HostNetStartTlsOptions) {
+      return hostCall('TLS upgrade on ' + label, function () { return conn.startTls(options || {}); });
+    };
+  }
+  return guarded as HostNetConnection;
+}
+
+// ---------------------------------------------------------------------------
 // Integers
 // ---------------------------------------------------------------------------
 
@@ -603,6 +665,7 @@ const runtime = {
   trimTrailingNul: trimTrailingNul,
   requireHostApi: requireHostApi,
   startTls: startTls,
+  connect: connect,
   parseTarget: parseTarget,
   clampTimeoutMs: clampTimeoutMs,
 

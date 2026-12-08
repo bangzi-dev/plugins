@@ -92,6 +92,13 @@ pulling [`runtime/`](runtime/) into a notifier to share it grew `bark/index.js`
 from 3.5 KB to 18.6 KB, because that package ends in an object export and nothing
 in it can be tree-shaken.
 
+The checks already carry that runtime, so the same rule lives there once: dial
+with `rt.connect()` rather than `host.net.connect()` and the dial — plus every
+read, write, upgrade and close on the handle it returns — arrives as
+`read from <address>: <reason>`. A handle carries no address, so the wrapper
+supplies the one it dialled, and a bare one-word host tag (`write: …`) is dropped
+because the sentence already names the operation.
+
 ## Working on this repository
 
 ```bash

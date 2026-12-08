@@ -307,7 +307,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
 
   // Always plain at dial: PostgreSQL asks for TLS itself, as its first message,
   // so the host cannot have wrapped the socket before this plugin wrote it.
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
+  const conn = rt.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
     const tls = negotiateTls(conn, config, target);
     const reader = rt.createReader(conn);

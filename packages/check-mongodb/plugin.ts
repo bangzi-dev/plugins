@@ -229,7 +229,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
 
   if (config.username && !config.password) throw new Error('check-mongodb: password is required when a username is set');
 
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
+  const conn = rt.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs, tls: !!config.tls });
   try {
     const reader = rt.createReader(conn);
     const hello = runCommand(conn, reader, 1, [bsonInt32('hello', 1), bsonString('$db', 'admin')]);

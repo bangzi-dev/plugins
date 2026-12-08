@@ -417,7 +417,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
 
   // Always plain at dial: MySQL switches to TLS in band, after this plugin has
   // written the SSLRequest the host would have to invent.
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
+  const conn = rt.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
     const reader = rt.createReader(conn);
     const greetingPacket = readPacket(reader);

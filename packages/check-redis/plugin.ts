@@ -149,7 +149,7 @@ function check(ctx: BangziCheckContext): BangziCheckResult {
 
   if (mode === 'assert' && !config.command) throw new Error('check-redis: command is required in assert mode');
 
-  const conn = host.net.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
+  const conn = rt.connect({ host: target.host, port: target.port, timeoutMs: timeoutMs });
   try {
     const tls = negotiateTls(conn, config, target);
     const overTls = tls ? ' over ' + tls.version + (tls.verified ? '' : ' (certificate not verified)') : '';
