@@ -48,6 +48,16 @@ function digestToString(buf, encoding) {
   return buf.toString(enc);
 }
 
+// The host names the digest the caller's protocol checks instead of picking the
+// strongest one, and refuses anything else; the mock has to agree or a plugin
+// written against an unsupported hash passes here and fails on load.
+function oaepHashName(hash) {
+  const name = String(hash === undefined || hash === null ? '' : hash).trim().toLowerCase();
+  if (name === '' || name === 'sha256') return 'sha256';
+  if (name === 'sha1') return 'sha1';
+  throw new Error('mock host: unsupported rsa oaep hash "' + hash + '", expected "sha1" or "sha256"');
+}
+
 function hostnameOf(url) {
   const match = /^https?:\/\/([^/?#:]+|\[[^\]]+\])/i.exec(String(url));
   return match ? match[1].toLowerCase() : '';
@@ -132,6 +142,25 @@ function createCrypto() {
       }
       return digestToString(nodeCrypto.randomBytes(want), encoding);
     },
+    rsaEncrypt(publicKey, message, hash, encoding) {
+      const oaepHash = oaepHashName(hash);
+      let key;
+      try {
+        key = nodeCrypto.createPublicKey(String(publicKey));
+      } catch (err) {
+        throw new Error('mock host: parse rsa public key: ' + err.message);
+      }
+      if (key.asymmetricType !== 'public') {
+        throw new Error('mock host: key is not an RSA public key');
+      }
+      return digestToString(
+        nodeCrypto.publicEncrypt(
+          { key, padding: nodeCrypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash },
+          byteString(message),
+        ),
+        encoding,
+      );
+    },
     base64encode(s) {
       return byteString(s).toString('base64');
     },
@@ -173,16 +202,27 @@ function createNet(options, records) {
     const key = String(o.host) + ':' + String(o.port);
     const handler = routes[key];
     if (!handler) throw new Error('mock host: no TCP route registered for ' + key);
-    records.connections.push({ host: o.host, port: o.port, tls: !!o.tls, timeoutMs: o.timeoutMs });
+    const record = { host: o.host, port: o.port, tls: !!o.tls, timeoutMs: o.timeoutMs, upgraded: false };
+    records.connections.push(record);
 
     let pending = Buffer.alloc(0);
     let clientClosed = false;
+    // Implicit TLS occupies the socket before the plugin touches it, so a later
+    // in-band upgrade has nothing to upgrade — same refusal as the real host.
+    let secure = !!o.tls;
     const writeListeners = [];
+    const tlsListeners = [];
 
     // The fake server drives the connection through this controller.
     const controller = {
       onWrite(fn) {
         writeListeners.push(fn);
+      },
+      // A server that never registers onTls does not speak TLS, and the upgrade
+      // has to fail rather than quietly "succeed" against a peer that never
+      // agreed — otherwise a plugin test proves the opposite of what it claims.
+      onTls(fn) {
+        tlsListeners.push(fn);
       },
       push(bytes) {
         pending = Buffer.concat([pending, toBuffer(bytes)]);
@@ -204,6 +244,33 @@ function createNet(options, records) {
         const chunk = pending.subarray(0, want);
         pending = pending.subarray(want);
         return chunk.toString('base64');
+      },
+      startTls(tlsOpts) {
+        const want = tlsOpts || {};
+        if (secure) throw new Error('mock host: connection already carries TLS');
+        if (!tlsListeners.length) throw new Error('mock host: the peer does not accept a TLS upgrade');
+        // The host defaults the name to whatever it dialled and refuses a
+        // handshake that would verify nothing.
+        const serverName = want.serverName || o.host;
+        if (!serverName && !want.skipVerify) {
+          throw new Error('mock host: starttls needs a serverName to verify against, or skipVerify');
+        }
+        if (want.rootPem && !/-----BEGIN CERTIFICATE-----/.test(String(want.rootPem))) {
+          throw new Error('mock host: rootPem contains no usable certificate');
+        }
+        let info = {};
+        for (const fn of tlsListeners) {
+          const answer = fn(Object.assign({ serverName: serverName }, want));
+          if (answer) info = Object.assign(info, answer);
+        }
+        secure = true;
+        record.upgraded = true;
+        records.tlsUpgrades.push({ host: o.host, port: o.port, serverName: serverName, skipVerify: !!want.skipVerify });
+        return {
+          version: info.version || 'TLS 1.3',
+          cipher: info.cipher || 'TLS_AES_128_GCM_SHA256',
+          verified: info.verified === undefined ? !want.skipVerify : !!info.verified,
+        };
       },
       write(bytes) {
         const buf = Buffer.from(String(bytes), 'base64');
@@ -246,7 +313,7 @@ function createNet(options, records) {
  */
 function createMockHost(options) {
   const opts = options || {};
-  const records = { requests: [], logs: [], sleeps: [], connections: [], datagrams: [] };
+  const records = { requests: [], logs: [], sleeps: [], connections: [], tlsUpgrades: [], datagrams: [] };
   const kvStore = new Map();
   if (opts.kv) {
     for (const key of Object.keys(opts.kv)) kvStore.set(key, JSON.stringify(opts.kv[key]));
@@ -295,6 +362,7 @@ function createMockHost(options) {
     logs: records.logs,
     sleeps: records.sleeps,
     connections: records.connections,
+    tlsUpgrades: records.tlsUpgrades,
     datagrams: records.datagrams,
     kv: kvStore,
   };

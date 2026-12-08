@@ -56,6 +56,21 @@ interface HostCrypto {
    * not one.
    */
   randomBytes(n: number, encoding?: HostEncoding): string;
+  /**
+   * RSA-OAEP of a byte string under a PEM public key, rendered like a digest.
+   * Both `BEGIN PUBLIC KEY` (PKIX) and `BEGIN RSA PUBLIC KEY` (PKCS1) parse, so
+   * a key copied out of a protocol conversation goes in as it arrived.
+   *
+   * `hash` names the digest your protocol checks rather than defaulting to the
+   * strongest: a server that expects SHA-1 is not upgradeable from here, and
+   * picking better only produces bytes it refuses. Omitted means SHA-256.
+   *
+   * It exists so an encrypted password is assembled against a reviewed
+   * implementation — a plugin that carried its own RSA code carried an
+   * unaudited one. Padding is OAEP with an empty label, which is what the
+   * authentication protocols that need this use.
+   */
+  rsaEncrypt(publicKey: string, message: string, hash?: 'sha1' | 'sha256', encoding?: HostEncoding): string;
   /** Base64 of the bytes of a byte string. */
   base64encode(s: string): string;
   /** Decodes base64 into a byte string (one code unit per byte). */
@@ -90,16 +105,64 @@ interface HostUtil {
 interface HostNetConnection {
   /** Reads up to `n` bytes as base64, or `null` at EOF. */
   read(n: number): string | null;
+  /**
+   * Switches this same socket to TLS at the moment your protocol has agreed to
+   * it, and keeps the handle. MySQL and PostgreSQL write their own request and
+   * only then start the handshake, which is why the host cannot do it for them
+   * at connect time. `read` and `write` carry records from here on.
+   *
+   * A failed handshake closes the connection and drops the handle: the peer
+   * already switched, so the plaintext stream is not usable again.
+   */
+  startTls(options?: HostNetStartTlsOptions): HostNetTLSInfo;
   /** Writes base64-encoded bytes; returns the number of bytes written. */
   write(bytes: string): number;
   close(): void;
+}
+
+interface HostNetStartTlsOptions {
+  /**
+   * The identity the peer certificate is checked against. Defaults to the host
+   * you connected to, which is wrong exactly when you monitor an address while
+   * the server presents a name.
+   */
+  serverName?: string;
+  /**
+   * A PEM bundle to build the chain to. Replaces the system trust store, so a
+   * private CA works without installing it on the machine that runs the monitor.
+   */
+  rootPem?: string;
+  /**
+   * Encrypts without checking the certificate, which is what a self-signed
+   * server with no channel for its CA leaves a monitor with — the equivalent of
+   * `ssl-mode=REQUIRED`. The handshake then reports `verified: false`, and the
+   * host logs a warning, because "encrypted" and "authenticated" are different
+   * claims to make in an alert.
+   */
+  skipVerify?: boolean;
+  timeoutMs?: number;
+}
+
+/** What an upgrade negotiated, so a check can report more than "tls: yes". */
+interface HostNetTLSInfo {
+  /** e.g. "TLS 1.3". */
+  version: string;
+  /** e.g. "TLS_AES_128_GCM_SHA256". */
+  cipher: string;
+  /** False for an unverified upgrade. */
+  verified: boolean;
 }
 
 interface HostNetConnectOptions {
   host: string;
   port: number;
   timeoutMs?: number;
-  /** When true the host terminates TLS and the plugin sees a plaintext stream. */
+  /**
+   * When true the host completes the handshake before a single protocol byte is
+   * sent — right for a service that speaks TLS from the first byte. A protocol
+   * that negotiates TLS in band cannot be served from here, since the host does
+   * not know those request bytes; connect plain and call `startTls` instead.
+   */
   tls?: boolean;
 }
 

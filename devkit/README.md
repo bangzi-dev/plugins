@@ -141,8 +141,9 @@ sandbox loads. The runtime is private to this repository and is never published.
 
 | Group | Helpers |
 |---|---|
-| bytes | `byteString` `utf8Encode` `utf8Decode` `hexEncode` `hexDecode` `base64Encode` `base64Decode` `xorBytes` |
+| bytes | `byteString` `utf8Encode` `utf8Decode` `hexEncode` `hexDecode` `base64Encode` `base64Decode` `xorBytes` `xorCyclic` |
 | digests | `hmacBytes` `sha256Bytes` `sha1Bytes` `md5Hex` |
+| asymmetric | `rsaEncrypt(publicKeyPem, bytes, hashName)` — RSA-OAEP under a key the peer sent, `hashName` naming the digest the protocol checks |
 | integers | `readInt32BE` `readUint32BE` `readInt32LE` `readUint32LE` `readInt64LE` `readDoubleLE` `pushUint32BE` `pushUint32LE` `int32LE` `pushCString` |
 | sockets | `createReader(conn, opts)` → `readExact(n)`, retaining at most `opts.maxBufferBytes` of unread bytes (1 MiB default) |
 | SCRAM | `parseScram` `pbkdf2Sha256` `escapeSaslName` `scramNonce` `scramFinal` — the math only, since each protocol frames its own messages |
@@ -152,10 +153,15 @@ sandbox loads. The runtime is private to this repository and is never published.
 Every helper takes and returns arrays of bytes, and reads `host` as the free
 global the sandbox injects — the same two rules a hand-written plugin follows.
 That puts conditions on the manifest: anything digesting needs `crypto`, the
-reader needs `net`, and a package using `scramNonce` or `pbkdf2Sha256` needs
-`hostApiVersion` `^1.1.0` or later because they go through
-`host.crypto.randomBytes`. `bun run check:registry` refuses a registry entry whose
-permissions are narrower than the package on disk.
+reader needs `net`, and a helper is only as available as the host that added it —
+`host.crypto.randomBytes` came in 1.1, `host.crypto.rsaEncrypt` and
+`conn.startTls` in 1.2. A package states a range, not a floor it can rely on:
+`check-mysql` keeps `^1.0.0` and asks for `startTls` and `rsaEncrypt` at the call
+site, so an operator on an older host still gets the handshake check and an
+actionable message instead of a plugin that refuses to load. `bun run
+check:registry` is narrower than that: it wants the entry's `version` and
+`hostApiVersion` to equal the package's `manifest.json` and `package.json`, and
+does not compare permissions.
 
 ### The build
 

@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const HOST_API_VERSION = '1.1.0';
+const HOST_API_VERSION = '1.2.0';
 const KINDS = ['notifier', 'check', 'theme'];
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
 // The host serves manifest.icon, or a root logo.<ext> when the manifest stays
