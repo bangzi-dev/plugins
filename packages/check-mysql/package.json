@@ -25,6 +25,7 @@
     "package.json",
     "manifest.json",
     "index.js",
-    "README.md"
+    "README.md",
+    "logo.svg"
   ]
 }
