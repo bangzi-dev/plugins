@@ -10,6 +10,8 @@ lightweight self-hosted uptime monitor.
   `@bangzi-dev/plugin-<id>`.
 - `devkit/` — host type declarations, a Node-compatible host mock and a
   manifest validator.
+- `runtime/` — shared plugin-side helpers, inlined into a check plugin's entry at
+  build time rather than published.
 - `tests/` — the test suite (Bun's runner) covering every plugin.
 
 ## Plugins
@@ -33,12 +35,20 @@ lightweight self-hosted uptime monitor.
 
 ## The plugin contract in one minute
 
-A plugin package is four files — `package.json`, `manifest.json`, `index.js`,
-`README.md` — with **zero runtime dependencies**. `index.js` is
-CommonJS and runs inside a sandboxed **goja** runtime: no `require`, no
-`setTimeout`, no `async`/`await`, no `fetch`, no `Buffer`, no `process`. The
-only capability is the `host.*` object, and the host enforces the manifest
-permissions on every call.
+The host loads a plugin as **one self-contained CommonJS file** with **zero
+runtime dependencies**. Inside the sandboxed **goja** runtime there is no
+`require`, no `setTimeout`, no `async`/`await`, no `fetch`, no `Buffer`, no
+`process`. The only capability is the `host.*` object, and the host enforces the
+manifest permissions on every call.
+
+A package is `package.json`, `manifest.json`, an entry, and `README.md`; themes
+ship assets instead of an entry. The notifiers hand-write `index.js` and commit
+it. The four check plugins instead keep their source in `plugin.js` and generate
+`index.js` with `bun run build`, which inlines the byte helpers, socket reader,
+SCRAM math, and assertion comparison from [`runtime/`](runtime/) — a private
+workspace package that never reaches a tarball. The **artifact** is what
+validates and publishes: build before anything else, and never edit a generated
+`index.js` by hand.
 
 A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
 package root and list it in `package.json` `files`, or set `manifest.icon` to a
@@ -70,8 +80,10 @@ ship assets only (no JS, no entry, no permissions).
 
 ```bash
 bun install
+bun run build           # plugin.js -> index.js for the check plugins
 bun run validate        # manifest, files whitelist, zero deps, network coverage
 bun run check:registry  # registry.json vs packages on disk
+bun run check:pack      # tarball contents vs the files the host accepts at install
 bun test                # notifiers against the mock host, checks against fake servers
 ```
 
@@ -111,8 +123,8 @@ loads a market icon from the origin that served `registry.json`, so a link to
 your own repository would be refused.
 
 To contribute an **official** plugin, add a package under `packages/`, register
-it in `registry.json` with `source: "official"`, and make sure
-`bun run validate` and `bun test` pass.
+it in `registry.json` with `source: "official"`, and make sure `bun run build`,
+`bun run validate`, `bun run check:pack` and `bun test` pass.
 
 ## Publishing an official plugin
 
@@ -125,9 +137,10 @@ it in `registry.json` with `source: "official"`, and make sure
    git tag plugin-dingtalk/v1.1.0 && git push origin plugin-dingtalk/v1.1.0
    ```
 
-   The `Publish plugin` workflow validates that one package, checks the tag
-   version against `package.json` and `manifest.json`, runs the tests and
-   publishes it to npm with `NPM_TOKEN`.
+   The `Publish plugin` workflow builds that one package, validates the artifact,
+   checks the tag version against `package.json` and `manifest.json`, runs the
+   tests, audits the tarball against the files the host accepts, and publishes it
+   to npm with `NPM_TOKEN`.
 
 The repository is never renamed and `main` is protected: `registry.json` is
 fetched by every installed instance, usually through

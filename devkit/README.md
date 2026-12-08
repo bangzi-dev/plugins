@@ -16,13 +16,24 @@ Plugin development kit for Bangzi.
 | `host.d.ts` | TypeScript declarations for `host.*`, the notifier/check entry contracts and the event object |
 | `mock-host.js` | Node-compatible mock of `host.*`: in-memory config/KV, recording HTTP layer with scripted responses, real crypto, fake TCP/UDP servers |
 | `validate.js` | CLI that validates a plugin directory before you publish it |
+| `../runtime/index.js` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
+| `../scripts/build.js` | bundles a check plugin's `plugin.js` into its `index.js` |
 
 ## Workflow
 
-1. Write the plugin: `package.json`, `manifest.json`, `index.js`, `README.md`.
+1. Write the plugin: `package.json`, `manifest.json`, `README.md`, and the entry.
+   A notifier hand-writes `index.js`; a check plugin writes `plugin.js` against
+   the [shared runtime](#shared-runtime) and builds the entry from it:
+
+   ```bash
+   bun run build check-mysql   # packages/check-mysql/plugin.js -> index.js
+   ```
+
 2. Run `bunx bangzi-plugin-validate packages/<id>` (or `bun run validate` from the
-   repo root) — this is the same check CI runs.
-3. Unit-test `index.js` against `mock-host.js` with `bun test`.
+   repo root) — this is the same check CI runs. It reads the **built entry**, so
+   build first. Then `bun run check:pack` confirms the tarball carries nothing the
+   host would refuse at install.
+3. Unit-test the built `index.js` against `mock-host.js` with `bun test`.
 4. Load the plugin into a real Bangzi instance and use the channel's "send
    test" button.
 
@@ -88,6 +99,46 @@ hashed as UTF-8 must be encoded first.
 randomness source, base64 by default or hex on request. The sandbox carries no
 entropy of its own and `Math.random` is neither unpredictable nor seeded per
 process, so a protocol nonce or salt has to come from here.
+
+## Shared runtime
+
+`runtime/` is a workspace package, `@bangzi-dev/plugin-runtime`, holding what every
+database check used to repeat: byte and integer codecs, digests, a buffered socket
+reader, SCRAM-SHA-256 math, target parsing, and the assertion operators. A check
+plugin requires it from `plugin.js`, and `bun run build` **inlines** it into
+`index.js`, so the published package is still the one self-contained file the
+sandbox loads. The runtime is private to this repository and is never published.
+
+| Group | Helpers |
+|---|---|
+| bytes | `byteString` `utf8Encode` `utf8Decode` `hexEncode` `hexDecode` `base64Encode` `base64Decode` `xorBytes` |
+| digests | `hmacBytes` `sha256Bytes` `sha1Bytes` `md5Hex` |
+| integers | `readInt32BE` `readUint32BE` `readInt32LE` `readUint32LE` `readInt64LE` `readDoubleLE` `pushUint32BE` `pushUint32LE` `int32LE` `pushCString` |
+| sockets | `createReader(conn, opts)` → `readExact(n)`, retaining at most `opts.maxBufferBytes` of unread bytes (1 MiB default) |
+| SCRAM | `parseScram` `pbkdf2Sha256` `escapeSaslName` `scramNonce` `scramFinal` — the math only, since each protocol frames its own messages |
+| checks | `parseTarget` `clampTimeoutMs` `compare` `evaluateAssertion` |
+| limits | `MAX_MESSAGE_BYTES` `MAX_ROWS_LIMIT` `MAX_SCRAM_ITERATIONS` |
+
+Every helper takes and returns arrays of bytes, and reads `host` as the free
+global the sandbox injects — the same two rules a hand-written plugin follows.
+That puts conditions on the manifest: anything digesting needs `crypto`, the
+reader needs `net`, and a package using `scramNonce` or `pbkdf2Sha256` needs
+`hostApiVersion` `^1.1.0` or later because they go through
+`host.crypto.randomBytes`. `bun run check:registry` refuses a registry entry whose
+permissions are narrower than the package on disk.
+
+### The build
+
+`scripts/build.js` runs `bun build` (`format: "cjs"`, `target: "browser"`) over
+`plugin.js` and refuses an artifact that breaks the contract: a forbidden token, a
+`require(` call, an ESM or interop shim the sandbox cannot execute, a missing
+`module.exports`, or a size outside the host's entry limit. That target and a
+CommonJS source are the only combination that stays plain sandbox code —
+`target: "bun"` injects `require`, `__dirname` and `__filename`, and an ESM source
+injects `__toCommonJS`. The bun version is pinned in both workflows, so a bundle
+changes when its source changes and not when the runner upgrades, and
+`tests/build-freshness.test.js` rebuilds every source and fails if the artifact on
+disk disagrees.
 
 ## validate.js
 
