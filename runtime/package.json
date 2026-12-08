@@ -1,0 +1,14 @@
+{
+  "name": "@bangzi-dev/plugin-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared helpers bundled into the official Bangzi check plugins; not published and not loaded at runtime",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "runtime"
+  },
+  "main": "index.js"
+}
