@@ -24,6 +24,7 @@
     "manifest.json",
     "README.md",
     "theme.css",
-    "logo.svg"
+    "logo.svg",
+    "icon.svg"
   ]
 }

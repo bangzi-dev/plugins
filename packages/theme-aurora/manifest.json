@@ -12,5 +12,6 @@
     }
   },
   "author": "bangzi-dev",
-  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora"
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora",
+  "icon": "icon.svg"
 }

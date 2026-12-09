@@ -12,5 +12,6 @@
     }
   },
   "author": "bangzi-dev",
-  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal"
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
+  "icon": "icon.svg"
 }

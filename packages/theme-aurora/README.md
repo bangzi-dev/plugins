@@ -9,6 +9,7 @@ entry file, no configuration and no network permissions.
 | File | Purpose |
 |---|---|
 | `theme.css` | The whole look, driven by `--bangzi-*` custom properties |
+| `icon.svg` | Square icon shown in the market and the plugin console |
 | `logo.svg` | Optional logo shown in the status page header |
 
 This theme ships **no** template override, so the host keeps its default

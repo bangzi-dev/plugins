@@ -67,7 +67,7 @@ why an index entry carries no signature of its own:
    (`internal/plugin/market/npm.go` in the Bangzi repository).
 2. It unpacks only the names a plugin package may contain — `package.json`,
    `manifest.json`, `index.js`, `README.md`, `theme.css`, `status.html`, a root
-   logo such as `logo.svg`, and anything under `assets/` or `templates/`. A file
+   icon such as `icon.svg`, and anything under `assets/` or `templates/`. A file
    outside that list fails the install rather than being skipped, so a package
    cannot ship a surprise and learn later that the host ignored it.
 3. It shows the permissions the manifest declares, and the network hosts the
@@ -148,7 +148,7 @@ reads the package.
 
 ### Icons
 
-A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
+A console icon is optional: add a square `icon.svg` (or `icon.png`) to the
 package root and list it in `package.json` `files`, or set `manifest.icon` to a
 package-relative path such as `assets/icon.png` when the file needs to live
 somewhere else. The host serves it at
@@ -330,7 +330,7 @@ entries nobody can tell apart is a coin flip handed to whoever is installing.
    then appears in the marketplace, clearly marked as community-maintained and
    not reviewed by the Bangzi team.
 
-A `source: "community"` entry may add `"icon": "packages/my-plugin/logo.svg"`,
+A `source: "community"` entry may add `"icon": "packages/my-plugin/icon.svg"`,
 but the image itself has to be committed to this repository: the console only
 loads a market icon from the origin that served `registry.json`, so a link to
 your own repository would be refused. It may also add `"i18n"` with the same shape
