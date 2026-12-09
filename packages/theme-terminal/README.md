@@ -13,6 +13,12 @@ renders the status page.
 | `logo.svg` | Optional logo shown in the status page header |
 | `templates/status.html` | Optional status page template override |
 
+## Screenshots
+
+![The theme on a desktop status page](screenshot.webp)
+
+<img src="screenshot-mobile.webp" alt="The theme on a phone" width="320">
+
 ## Class names the stylesheet hooks into
 
 The stylesheet targets the class names the built-in status page already emits:
@@ -24,11 +30,13 @@ The stylesheet targets the class names the built-in status page already emits:
 
 ## Template override
 
-`templates/status.html` replaces the built-in status page template. The data
-available to it is documented at the top of the file. A theme that ships no
-template keeps the host's default markup and only restyles it.
+`templates/status.html` replaces the built-in status page template, so this
+theme also styles the banner, announcements, maintenance, groups, tags and
+history the host renders. The data available to it is documented at the top of
+the file. A theme that ships no template keeps the host's default markup and
+only restyles it.
 
 ## Installing
 
-Install it from the Bangzi plugin marketplace like any other package and enable
-it in **Settings → Status page**. No restart is needed.
+Install it from the Bangzi plugin marketplace, then pick it on a status page
+in **Status pages → edit → Appearance → Theme**. No restart is needed.
