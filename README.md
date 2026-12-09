@@ -41,6 +41,16 @@ The `id` is the registry id and the npm suffix; the console prints each
 package's manifest `name` — `Bark Push`, `Feishu Custom Bot`,
 `WeCom Group Robot` — in whichever locale it is displaying.
 
+## Themes
+
+A theme restyles the public status page and ships no code, so applying one needs
+no restart. Each package README has the phone-width screenshot as well.
+
+| [theme-aurora](packages/theme-aurora) | [theme-paper](packages/theme-paper) | [theme-terminal](packages/theme-terminal) |
+|---|---|---|
+| [![Aurora: dark aurora gradient, translucent cards](packages/theme-aurora/screenshot.webp)](packages/theme-aurora) | [![Paper: light, editorial, serif](packages/theme-paper/screenshot.webp)](packages/theme-paper) | [![Terminal: green on black, monospace](packages/theme-terminal/screenshot.webp)](packages/theme-terminal) |
+| Dark aurora gradient, translucent cards | Light and editorial, serif type | Green on black, monospace, with its own markup |
+
 ## Installing one
 
 **Plugins → Market** in the console: install it, then turn it on. **Installed**
