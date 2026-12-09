@@ -18,6 +18,7 @@
     "validate": "bunx bangzi-plugin-validate --all",
     "check:types": "bun check",
     "check:registry": "bun run scripts/check-registry.js",
+    "check:changelog": "bun run scripts/check-changelog.js",
     "check:pack": "bun run scripts/check-pack.js",
     "test": "bun test"
   },

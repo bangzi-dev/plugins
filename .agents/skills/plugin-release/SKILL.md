@@ -17,13 +17,14 @@ for the sequence and the traps.
 
 ## What a release touches
 
-Per package, four places must agree:
+Per package, these places must agree:
 
 | place | field |
 | --- | --- |
 | `packages/<id>/package.json` | `version` |
 | `packages/<id>/manifest.json` | `version` — identical to the one above |
 | `registry.json` | that plugin's `version`, entries sorted by `id` |
+| `packages/<id>/CHANGELOG.md` | `[Unreleased]` turned into `## [<version>] - YYYY-MM-DD`, newest first |
 | tag | `plugin-<id>/v<version>` |
 
 Pick the new number against what npm already has, and stay strictly above it —
@@ -39,9 +40,14 @@ From the repository root, all of them, before any tag exists:
 ```bash
 bun install
 bun run build && bun run validate && bun run check:types
-bun run check:registry && bun run check:pack && bun test
+bun run check:registry && bun run check:changelog && bun run check:pack && bun test
 git diff --stat bun.lock   # pinned to bun 1.4.5, so a clean install changes nothing
 ```
+
+The changelog gate (`check:changelog`) requires the topmost release section to be the
+version being shipped; on a PR, `--changed <base>` additionally fails when a version moved
+without its `CHANGELOG.md` changing in the same diff. The publish workflow re-checks the
+tagged package.
 
 `check:pack` is the one that saves a release at publish time — it audits the
 tarball against the file list the host accepts, which is exactly the step the

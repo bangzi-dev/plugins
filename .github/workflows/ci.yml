@@ -11,6 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The changelog diff gate compares the PR head against its base, so
+          # the base history has to be present rather than a shallow clone.
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -35,6 +39,19 @@ jobs:
 
       - name: Verify registry.json against the packages on disk
         run: bun run check:registry
+
+      # Every package keeps its own CHANGELOG.md. The structural pass runs on
+      # every event; on a pull request the diff gate additionally requires the
+      # changelog to move in the same change as the version it documents.
+      - name: Verify every CHANGELOG.md (and, on a PR, that a version bump touched it)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            bun run check:changelog --changed "$BASE_SHA"
+          else
+            bun run check:changelog
+          fi
 
       - name: Verify the publishable tarballs
         run: bun run check:pack

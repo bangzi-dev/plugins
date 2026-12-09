@@ -72,6 +72,13 @@ jobs:
           PLUGIN_ID: ${{ steps.pkg.outputs.id }}
         run: bunx bangzi-plugin-validate "packages/$PLUGIN_ID"
 
+      # The tag is the last chance to catch a release whose changelog entry was
+      # never written: the topmost release section must be the tagged version.
+      - name: Verify the changelog documents the tagged version
+        env:
+          PLUGIN_ID: ${{ steps.pkg.outputs.id }}
+        run: bun run check:changelog "$PLUGIN_ID"
+
       - name: Verify the tag version matches package.json and manifest.json
         env:
           PLUGIN_ID: ${{ steps.pkg.outputs.id }}
