@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this plugin are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- Localized (Simplified Chinese) name, description and configuration field labels via the optional `i18n` table. English remains the source of truth.
+
+## [1.0.2] - 2026-12-08
+
+### Changed
+
+- No user-facing changes. This release exists to verify npm trusted (OIDC) publishing for the package.
+
+## [1.0.1] - 2026-12-08
+
+### Fixed
+
+- Transport failures are now reported in this plugin's own words, naming the host it could not reach instead of leaking the credential-bearing URL or the host's internal stack.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+
+- Initial release: push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode, with optional mobile mentions.

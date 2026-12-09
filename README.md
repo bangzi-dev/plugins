@@ -239,6 +239,7 @@ bun run build           # plugin.ts -> index.js for every code package
 bun run validate        # manifest, files whitelist, zero deps, network coverage
 bun run check:types     # `bun check` over the sandboxed sources, against host.d.ts
 bun run check:registry  # registry.json vs packages on disk
+bun run check:changelog # every package's CHANGELOG.md vs the version it ships (--changed <ref> adds the PR gate)
 bun run check:pack      # tarball contents vs what the host accepts, plus devkit and the private members
 bun test                # a package's own tests live in its directory; `bun test <id>` runs one
 ```
@@ -246,7 +247,21 @@ bun test                # a package's own tests live in its directory; `bun test
 Each package carries its own tests — notifiers in `tests/notifiers.test.js` until
 they grow, check plugins in `packages/<id>/check.test.js` against the devkit's
 protocol doubles — while `tests/` keeps the repository-wide invariants: the shared
-runtime, bundle freshness, and `registry.json`.
+runtime, bundle freshness, `registry.json` and the changelogs.
+
+Every package keeps a `CHANGELOG.md` next to its manifest, in
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: an
+`## [Unreleased]` section on top, then one `## [x.y.z] - YYYY-MM-DD` section per
+release, newest first, with `Added` / `Changed` / `Deprecated` / `Removed` /
+`Fixed` / `Security` subsections. Write incoming changes under `[Unreleased]` as
+you go, and at release time rename that heading to the new version and date. CI
+enforces the pairing both ways — `bun run check:changelog` requires the topmost
+release section to be the version in `package.json`/`manifest.json`, and on a
+pull request (`--changed <base>`) a version that moved without its
+`CHANGELOG.md` changing in the same diff fails the build. The publish workflow
+re-checks the tagged package before anything reaches npm. The changelog is deliberately *not* listed in a package's `files`: npm would ship it in the
+tarball and the host's unpack whitelist would refuse the install, so it stays a
+repository record rather than a shipped asset.
 
 See [`devkit/README.md`](devkit/README.md) for the development workflow, the
 mock host's HTTP and TCP scripting, and the fake protocol servers.
@@ -331,14 +346,19 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
 1. Bump `version` in **both** `packages/<id>/package.json` and
    `packages/<id>/manifest.json` — they must be identical.
 2. Update the matching `registry.json` entry (same version).
-3. Push the path tag `plugin-<id>/v<version>`, for example:
+3. Turn the `[Unreleased]` section of `packages/<id>/CHANGELOG.md` into
+   `## [<version>] - YYYY-MM-DD` and leave a fresh empty `[Unreleased]` above it.
+   CI rejects a version bump whose diff does not touch the changelog, and the
+   publish workflow re-checks that the tagged version is documented.
+4. Push the path tag `plugin-<id>/v<version>`, for example:
 
    ```bash
    git tag plugin-dingtalk/v1.1.0 && git push origin plugin-dingtalk/v1.1.0
    ```
 
    The `Publish plugin` workflow builds that one package, validates the artifact,
-   checks the tag version against `package.json` and `manifest.json`, runs the
+   checks the changelog documents the tagged version, checks the tag version
+   against `package.json` and `manifest.json`, runs the
    tests, audits the tarball against the files the host accepts, and publishes it
    to npm.
 
