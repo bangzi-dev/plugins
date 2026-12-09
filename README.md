@@ -1,7 +1,11 @@
 # Bangzi plugins
 
 Official plugin monorepo for [Bangzi](https://github.com/bangzi-dev/bangzi), a
-lightweight self-hosted uptime monitor.
+lightweight self-hosted uptime monitor. This repository *is* the market that
+every console shows, so it serves three readers:
+[install a plugin](#installing-one), [write one](#writing-a-plugin) for the
+channel nobody shipped, and
+[publish one](#publishing-an-official-plugin) once it works.
 
 - `registry.json` — the catalogue every installed Bangzi instance reads. **This
   file is on the hot path: keep it sorted by `id` and never rewrite history of
@@ -18,20 +22,54 @@ lightweight self-hosted uptime monitor.
 
 | id | kind | what it does |
 |---|---|---|
-| `dingtalk` | notifier | DingTalk group robot, signing or custom-keyword mode |
-| `feishu` | notifier | Feishu custom bot with body signature |
-| `wecom` | notifier | WeCom group robot, markdown or text |
-| `serverchan` | notifier | Server酱 push |
-| `bark` | notifier | Bark iOS push |
-| `telegram` | notifier | Telegram Bot API `sendMessage` |
-| `resend` | notifier | Email through the Resend API |
-| `check-mysql` | check | MySQL / MariaDB: handshake, auth, query, assertion |
-| `check-postgres` | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
-| `check-redis` | check | Redis: RESP, AUTH, PING, assertion command |
-| `check-mongodb` | check | MongoDB: OP_MSG, hello, SCRAM-SHA-256, ping |
-| `theme-terminal` | theme | Green-on-black terminal status page |
-| `theme-paper` | theme | Light editorial status page |
-| `theme-aurora` | theme | Dark aurora gradient status page |
+| [bark](packages/bark) | notifier | Bark iOS push, the official server or a self-hosted one |
+| [telegram](packages/telegram) | notifier | Telegram Bot API `sendMessage` |
+| [resend](packages/resend) | notifier | Email through the Resend API |
+| [dingtalk](packages/dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
+| [feishu](packages/feishu) | notifier | Feishu custom bot with body signature |
+| [wecom](packages/wecom) | notifier | WeCom group robot, markdown or text |
+| [serverchan](packages/serverchan) | notifier | ServerChan push to WeChat |
+| [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
+| [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
+| [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |
+| [check-mongodb](packages/check-mongodb) | check | MongoDB: OP_MSG, hello, SCRAM-SHA-256, ping |
+| [theme-terminal](packages/theme-terminal) | theme | Green-on-black terminal status page |
+| [theme-paper](packages/theme-paper) | theme | Light editorial status page |
+| [theme-aurora](packages/theme-aurora) | theme | Dark aurora gradient status page |
+
+The `id` is the registry id and the npm suffix; the console prints each
+package's manifest `name` — `Bark Push`, `Feishu Custom Bot`,
+`WeCom Group Robot` — in whichever locale it is displaying.
+
+## Installing one
+
+**Plugins → Market** in the console: install it, then turn it on. **Installed**
+is where you disable a channel, upgrade it, or roll back to the version you came
+from. That page is a reader of `registry.json`, so this repository decides what
+the market offers: an entry pointing at a published package is the whole
+distribution, with no second listing anywhere to update.
+
+Between the click and an enabled plugin the host does four things, and they are
+why an index entry carries no signature of its own:
+
+1. It reads the version's document from npm, takes the sha512 advertised there,
+   and refuses the tarball unless the bytes hash to that value
+   (`internal/plugin/market/npm.go` in the Bangzi repository).
+2. It unpacks only the names a plugin package may contain — `package.json`,
+   `manifest.json`, `index.js`, `README.md`, `theme.css`, `status.html`, a root
+   logo such as `logo.svg`, and anything under `assets/` or `templates/`. A file
+   outside that list fails the install rather than being skipped, so a package
+   cannot ship a surprise and learn later that the host ignored it.
+3. It shows the permissions the manifest declares, and the network hosts the
+   plugin will be allowed to reach, before you confirm.
+4. It trial-runs the built entry. A plugin that cannot compile or initialize is
+   never enabled.
+
+Install accepts an `id` and a `version` from the index and nothing else — there
+is no install from a path, a URL or an uploaded archive. A plugin that is not on
+npm therefore cannot be installed by anyone, including whoever wrote it, which is
+what [trying it on a running instance](#try-it-on-a-running-instance) works
+around.
 
 ## The plugin contract in one minute
 
@@ -40,32 +78,6 @@ runtime dependencies**. Inside the sandboxed **goja** runtime there is no
 `require`, no `setTimeout`, no `async`/`await`, no `fetch`, no `Buffer`, no
 `process`. The only capability is the `host.*` object, and the host enforces the
 manifest permissions on every call.
-
-A package is `package.json`, `manifest.json`, an entry, and `README.md`; themes
-ship assets instead of an entry. Every code package is generated: its source is
-`plugin.ts` and `bun run build` writes `index.js`, which inlines the byte
-helpers, socket reader, SCRAM math, and assertion comparison from
-[`runtime/`](runtime/) — a private workspace package that never reaches a
-tarball. TypeScript is the only source language, so `bun run check:types` reads
-all of it against [`devkit/host.d.ts`](devkit/host.d.ts). The **artifact** is
-what validates and publishes: build before anything else, and never edit a
-generated `index.js` by hand.
-
-A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
-package root and list it in `package.json` `files`, or set `manifest.icon` to a
-package-relative path such as `assets/icon.png` when the file needs to live
-somewhere else. The host serves it at
-`GET /api/v1/plugins/<id>/icon` as image bytes only — a `<script>` inside an
-SVG cannot run — and the console falls back to a kind glyph when a plugin ships
-nothing.
-
-For SVG icons the console crops the file into a square tile, so keep a **square
-`viewBox`** and let the mark occupy roughly 76% of it, centred. Simple Icons
-draw their artwork edge to edge inside `0 0 24 24`, which reads larger than a
-mark that carries its own margin: widen the `viewBox` around the path rather
-than scaling the path, as the six official marks here do. `validate` warns on a
-non-square `viewBox`; a theme logo is exempt because it is a wordmark for the
-status page header, not a tile.
 
 ```js
 module.exports = {
@@ -78,8 +90,71 @@ That is what the host evaluates, and a `plugin.ts` reaches it with
 `export = plugin;` — the one form that both bundles to this assignment and types
 a `require()` of the shared runtime.
 
-Check plugins export `check(ctx)` and return `{ok, latencyMs, message}`; themes
-ship assets only (no JS, no entry, no permissions).
+Check plugins export `check(ctx)` and return `{ok, latencyMs, message}`; a theme
+exports nothing, because there is no code in one.
+
+## Writing a plugin
+
+Every package is a folder under `packages/<id>/` with `package.json`,
+`manifest.json` and a `README.md` of its own, plus whatever its kind needs:
+
+- **notifier** — `plugin.ts` and the `index.js` built from it. `notify(event,
+  config)` sends the alert, `test(config)` answers the console's test button, and
+  both read the operator's values against the manifest's `configSchema`.
+- **check** — `plugin.ts`, its built `index.js`, and `check.test.js`. `check(ctx)`
+  returns `{ok, latencyMs, message}`, and its test runs against the devkit's
+  in-process protocol doubles rather than a database you have to have running.
+- **theme** — `theme.css`, and `templates/status.html` only when the theme needs
+  markup the built-in page does not have (`theme-terminal` is the one that does).
+  No entry, no permissions and no config form: a theme declares nothing the host
+  has to grant, which is why applying one needs no restart.
+
+Every code package is generated: its source is `plugin.ts` and `bun run build`
+writes `index.js`, which inlines the byte helpers, socket reader, SCRAM math, and
+assertion comparison from [`runtime/`](runtime/) — a private workspace package
+that never reaches a tarball. TypeScript is the only source language, so
+`bun run check:types` reads all of it against
+[`devkit/host.d.ts`](devkit/host.d.ts). The **artifact** is what validates and
+publishes: build before anything else, and never edit a generated `index.js` by
+hand.
+
+**There is no scaffolder.** `scripts/` holds a bundler and two auditors, so the
+way to start is to copy the package of the kind you want and rename it:
+
+- a notifier: [`serverchan`](packages/serverchan) is the shortest at 105 lines,
+  or [`bark`](packages/bark) if you want the host-allowlist check and the failure
+  sentences below already in place;
+- a check: [`check-redis`](packages/check-redis), the smallest protocol;
+- a theme: [`theme-paper`](packages/theme-paper), which is a stylesheet, a
+  manifest, and nothing else.
+
+Rename what carries the id: `manifest.id`, the package's `name` (which has to be
+`@bangzi-dev/plugin-<id>`), and `repository.directory` in `package.json`. The
+two `version` fields must match each other, a notifier's
+`permissions.network` may not be empty, and `manifest.entry` has to stay
+`index.js` — `bun run validate` checks exactly those, plus that the package
+declares no runtime dependency. Then `bun run build <id>` before anything else
+reads the package.
+
+### Icons
+
+A console icon is optional: add a square `logo.svg` (or `logo.png`) to the
+package root and list it in `package.json` `files`, or set `manifest.icon` to a
+package-relative path such as `assets/icon.png` when the file needs to live
+somewhere else. The host serves it at
+`GET /api/v1/plugins/<id>/icon` as image bytes only — a `<script>` inside an
+SVG cannot run — and the console falls back to a kind glyph when a plugin ships
+nothing.
+
+For SVG icons the console crops the file into a square tile, so keep a **square
+`viewBox`** and let the mark occupy roughly 76% of it, centered. Simple Icons
+draw their artwork edge to edge inside `0 0 24 24`, which reads larger than a
+mark that carries its own margin: widen the `viewBox` around the path rather
+than scaling the path, as the six official marks here do. `validate` warns on a
+non-square `viewBox`; a theme logo is exempt because it is a wordmark for the
+status page header, not a tile.
+
+### Localized text
 
 A plugin's text is localizable, optionally and in part. `name`, `description` and
 every `configSchema` property's `title`/`description` are the English defaults, and
@@ -91,18 +166,33 @@ an `i18n` table adds whichever languages its author is willing to keep current:
     "name": "钉钉群机器人",
     "description": "把可用性告警推送到钉钉群机器人，支持加签和自定义关键词",
     "config": { "accessToken": { "title": "访问令牌" } }
+  },
+  "ja": {
+    "name": "DingTalk グループロボット",
+    "description": "可用性のアラートを DingTalk のグループロボットに送信します。署名とカスタムキーワードに対応しています。"
   }
 }
 ```
 
-Keys are locale tags (`zh`, `zh-TW`, `zh-Hans-CN`). There is no `en` key: the root
-fields already are the English text, and a second copy of a string is a fork that
-drifts. Every field is optional and falls back on its own, so shipping one
-translated name is a complete answer rather than a half-finished one. A reader
-takes the most specific tag that exists, dropping one subtag at a time — `zh-TW`
-reads `zh-TW`, then `zh`, then English, and never `zh-CN`, because Simplified text
-in front of a Traditional interface is a worse wrong answer than English is. A
-theme may localize its name and description and has no config form to localize.
+Keys are locale tags — `language[-Script][-REGION]`, so `ja`, `pt-BR` and
+`zh-Hant-TW` are all valid, sixteen locales at most. There is no `en` key, and
+`validate` refuses one at any specificity (`en-US` included): the root fields
+already are the English text, and a second copy of a string is a fork that drifts.
+Every field is optional and falls back on its own, which is what the `ja` block
+above is for — a Japanese reader gets a Japanese name and description over the
+English `Access token` label, a complete answer rather than a half-finished one. A
+reader takes the most specific tag that exists, dropping one subtag at a time:
+`zh-TW` reads `zh-TW`, then `zh`, then English, and never `zh-CN`, because
+Simplified text in front of a Traditional interface is a worse wrong answer than
+English is. A theme may localize its name and description and has no config form to
+localize.
+
+A locale is worth what the console can switch to, and the console speaks English
+and Chinese today, so an added language is a promise to keep the table current
+rather than a switch you flip. What the table does immediately is keep the
+English honest: `validate` warns when a root `name` or `description` carries
+Chinese, kana or hangul, because a string holding two languages is the workaround
+this table replaces — the console cannot choose which half of it to show.
 
 Picking the language is the console's job, not the plugin's: an entry file behaves
 identically in every language, which is why `hostApiVersion` says nothing about
@@ -110,6 +200,8 @@ this table — a label is not a capability. `registry.json` carries the same tab
 per entry, and `bun run check:registry` fails when the two copies disagree; a
 plugin that answers to one name on the market page and another on its own card is
 the failure that rule exists to keep out.
+
+### The text a failure prints
 
 **A failure the operator reads is text this repository wrote.** A host call that
 cannot complete throws a goja `GoError`, and an uncaught one is stored with the
@@ -126,7 +218,7 @@ The checks already carry that runtime, so the same rule lives there once: dial
 with `rt.connect()` rather than `host.net.connect()` and the dial — plus every
 read, write, upgrade and close on the handle it returns — arrives as
 `read from <address>: <reason>`. A handle carries no address, so the wrapper
-supplies the one it dialled, and a bare one-word host tag (`write: …`) is dropped
+supplies the one it dialed, and a bare one-word host tag (`write: …`) is dropped
 because the sentence already names the operation.
 
 ## Working on this repository
@@ -146,12 +238,49 @@ they grow, check plugins in `packages/<id>/check.test.js` against the devkit's
 protocol doubles — while `tests/` keeps the repository-wide invariants: the shared
 runtime, bundle freshness, and `registry.json`.
 
-See [`devkit/README.md`](devkit/README.md) for the development workflow.
+See [`devkit/README.md`](devkit/README.md) for the development workflow, the
+mock host's HTTP and TCP scripting, and the fake protocol servers.
+
+### Try it on a running instance
+
+A plugin cannot be installed from a folder, so the loop runs through the two URLs
+on **Settings → General**:
+
+- **Market index URL** — your own `registry.json`, for instance the raw file on
+  your fork:
+  `https://raw.githubusercontent.com/you/plugins/main/registry.json`. The market
+  lists that entry as `community` and installs it like any other.
+- **Plugin registry URL** — the npm-compatible registry the tarball comes from, so
+  a Verdaccio-style registry on your machine can serve a package that never
+  reaches public npm. Integrity still has to come back as a sha512 from that
+  registry, or the install is refused.
+
+The Bangzi repository turns the first of those into one command: `make
+market-index URL=...` logs in and changes only that setting. The defaults are
+`https://cdn.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json` and
+`https://registry.npmjs.org`.
 
 ## Contributing a community plugin
 
 Community plugins live in **their own repository** under their author's name;
 this repository only stores a pointer to them.
+
+### Before you propose a notifier
+
+The host ships one built-in channel, a templated webhook, and most services are
+already covered by it: anything that takes a fixed JSON `POST` with a token in
+the URL or the body is a template away from working, with no package to write, no
+review to wait for and nothing to install. A plugin earns its place doing what a
+template cannot — signing what it sends, which is why `dingtalk` and `feishu`
+exist; making a second call that needs the first one's answer; or reading the
+response closely enough to tell a refused token from an unreachable host.
+
+One entry per service. If a service is already listed and yours is a different
+approach to it, say in the pull request, in your package's `README.md`, and in
+the entry's `description` what yours does that the listed one cannot. Two market
+entries nobody can tell apart is a coin flip handed to whoever is installing.
+
+### Adding the entry
 
 1. Publish your plugin to npm (any package name you own).
 2. Open a pull request that adds **one entry** to `registry.json`, sorted by
@@ -263,13 +392,3 @@ The repository is never renamed and `main` is protected.
 ## License
 
 Apache-2.0.
-
-The package icons under `packages/*/logo.svg` are third-party brand marks and
-are not Apache-2.0: the Telegram, MySQL, PostgreSQL, MongoDB and Redis marks
-come from [Simple Icons](https://simpleicons.org/) (CC0), with each brand's
-colour baked into the path, and the DingTalk mark comes from
-[Ant Design Icons](https://ant-design-x.antgroup.com/) (MIT) in DingTalk's
-`#0089FF`. Every mark stays the trademark of its owner and is used here only to
-identify the service a plugin talks to. Five packages — `bark`, `feishu`,
-`resend`, `serverchan`, `wecom` — ship no icon because no open-licensed mark for
-them was found; the console shows a kind glyph instead.
