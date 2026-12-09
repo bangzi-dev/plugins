@@ -4,75 +4,165 @@
   The host uses templates/status.html from the active theme instead of its
   built-in template. Available data:
 
-    .Title         page title
-    .Description   optional subtitle
-    .LogoURL       optional logo URL, empty when the theme ships none
-    .GeneratedAt   RFC3339 timestamp of this render
-    .Timezone      configured timezone
-    .Overall       "up" | "down" | "pending"
-    .RefreshSec    how often the page reloads itself
-    .Monitors      []struct{
-                      ID, Name, Target string
-                      Status     string   // "up" | "down" | "pending"
-                      Uptime     float64  // 0..1 over the last 24 hours; render with the percent helper
-                      HasUptime  bool     // false when nothing was recorded
-                      LastMessage string
-                      Days       []struct{ Date string; Ratio float64; Class string }
-                    }
-    .Incidents     []struct{ MonitorName, ProbeID, StartedAt, Since, Error string }
+    .Title           page title
+    .Description     optional subtitle, already rendered from markdown
+    .Footer          optional footer text, already rendered from markdown
+    .LogoURL         optional logo URL, empty when the theme ships none
+    .ThemeURL        stylesheet of this theme
+    .Analytics       optional analytics snippet, empty unless configured
+    .GeneratedAt     RFC3339 timestamp of this render
+    .Timezone        configured timezone
+    .Overall         "up" | "down" | "pending" | "maintenance" | "empty"
+    .RefreshSec      how often the page reloads itself, 0 when it does not
+    .AllowIndexing   false keeps the page out of search engines
+    .ShowPoweredBy   whether the powered-by line is wanted
+    .ShowTags        whether monitor tags are wanted
+    .RSSURL          optional feed address
+    .Groups          []struct{
+                        Name     string   // empty renders the monitors without a heading
+                        Monitors []struct{
+                          ID, Name, Target, LinkURL string
+                          Status      string   // "up" | "down" | "pending"
+                          Uptime      float64  // 0..1 over the last 24 hours
+                          HasUptime   bool
+                          LastMessage string
+                          Tags        []string
+                          Maintenance bool     // inside a planned window
+                          HasCert     bool
+                          CertDays    int      // negative once the certificate expired
+                          Days        []struct{ Date string; Ratio float64; Class string }
+                          Beats       []struct{ At string; Class string }
+                        }
+                      }
+    .Announcements   []struct{ Title string; Content template.HTML; Style string; Pinned bool; StartedAt, EndedAt string }
+    .Maintenances    []struct{ Title string; Description template.HTML; Schedule string }
+    .Incidents       []struct{ MonitorName, ProbeID, StartedAt, Since, Error string }
+    .History         []struct{ Date string; Entries []struct{ Title, Detail, StartedAt, Duration string } }
+    .OlderURL        address of the next page of history, empty on the last one
 
-  Template helpers: percent (ratio -> "98.47%"), lower.
+  Timestamps are RFC3339; render them with the stamp helper, which takes the
+  timezone first: {{ stamp .Timezone .StartedAt }}.
+
+  Template helpers: percent (ratio -> "98.47%"), lower, stamp.
 */}}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <meta http-equiv="refresh" content="{{ .RefreshSec }}">
+  {{ if not .AllowIndexing }}<meta name="robots" content="noindex, nofollow">{{ end }}
+  {{ if .RefreshSec }}<meta http-equiv="refresh" content="{{ .RefreshSec }}">{{ end }}
   <title>{{ .Title }}</title>
-  <link rel="stylesheet" href="/status/theme.css">
+  {{ if .RSSURL }}<link rel="alternate" type="application/rss+xml" title="{{ .Title }}" href="{{ .RSSURL }}">{{ end }}
+  {{ if .ThemeURL }}<link rel="stylesheet" href="{{ .ThemeURL }}">{{ end }}
+  {{ if .Analytics }}{{ .Analytics }}{{ end }}
 </head>
 <body>
   <main class="bangzi-status">
     <header class="status-header">
       {{ if .LogoURL }}<img class="status-logo" src="{{ .LogoURL }}" alt="">{{ end }}
       <h1>{{ .Title }}</h1>
-      {{ if .Description }}<p class="status-description">{{ .Description }}</p>{{ end }}
-      <p class="status-updated">last check {{ .GeneratedAt }} · {{ .Timezone }}</p>
+      {{ if .Description }}<div class="status-description">{{ .Description }}</div>{{ end }}
+      <p class="status-updated">last check {{ stamp .Timezone .GeneratedAt }}</p>
     </header>
 
-    <section class="monitors">
-      {{ range .Monitors }}
-      <article class="monitor">
-        <span class="monitor-status {{ .Status }}">{{ .Status }}</span>
-        <h2 class="monitor-name">{{ .Name }}</h2>
-        <div class="uptime-bar">
-          {{ range .Days }}<span class="uptime-bar-segment {{ .Class }}" title="{{ .Date }}"></span>{{ end }}
-        </div>
-        <p class="monitor-uptime">
-          {{ if .HasUptime }}{{ percent .Uptime }} uptime{{ else }}no data{{ end }}
-        </p>
-        {{ if and (eq .Status "down") .LastMessage }}<p class="monitor-message">{{ .LastMessage }}</p>{{ end }}
-      </article>
-      {{ end }}
-    </section>
+    <p class="status-banner {{ .Overall }}">
+      {{ if eq .Overall "down" }}some systems are down
+      {{ else if eq .Overall "maintenance" }}maintenance in progress
+      {{ else if eq .Overall "pending" }}checking systems
+      {{ else if eq .Overall "empty" }}no monitors on this page yet
+      {{ else }}all systems operational{{ end }}
+    </p>
 
-    {{ if .Incidents }}
-    <section class="incidents">
-      <h2>incidents</h2>
-      {{ range .Incidents }}
-      <div class="incident">
-        <p class="incident-title">{{ .MonitorName }}</p>
-        <p class="incident-body">{{ .Error }}</p>
-        <p class="incident-time">down for {{ .Since }} · started {{ .StartedAt }}{{ if .ProbeID }} · {{ .ProbeID }}{{ end }}</p>
+    {{ if .Announcements }}
+    <section class="announcements">
+      {{ range .Announcements }}
+      <div class="announcement {{ .Style }}{{ if .Pinned }} pinned{{ end }}">
+        <p class="announcement-title">{{ .Title }}</p>
+        {{ if .Content }}<div class="announcement-body">{{ .Content }}</div>{{ end }}
+        <p class="announcement-time">{{ stamp $.Timezone .StartedAt }}{{ if .EndedAt }} → {{ stamp $.Timezone .EndedAt }}{{ end }}</p>
       </div>
       {{ end }}
     </section>
     {{ end }}
 
+    {{ if .Maintenances }}
+    <section class="maintenances">
+      <h2>scheduled maintenance</h2>
+      {{ range .Maintenances }}
+      <div class="maintenance">
+        <p class="maintenance-title">{{ .Title }}</p>
+        {{ if .Description }}<div class="maintenance-body">{{ .Description }}</div>{{ end }}
+        <p class="maintenance-time">{{ .Schedule }}</p>
+      </div>
+      {{ end }}
+    </section>
+    {{ end }}
+
+    {{ range .Groups }}
+    <section class="group">
+      {{ if .Name }}<h2 class="group-name">{{ .Name }}</h2>{{ end }}
+      {{ range .Monitors }}
+      <article class="monitor">
+        <span class="monitor-status {{ if .Maintenance }}maintenance{{ else }}{{ .Status }}{{ end }}">{{ if .Maintenance }}maintenance{{ else }}{{ .Status }}{{ end }}</span>
+        <h3 class="monitor-name">
+          {{ if .LinkURL }}<a href="{{ .LinkURL }}" rel="noopener noreferrer" target="_blank">{{ .Name }}</a>{{ else }}{{ .Name }}{{ end }}
+        </h3>
+        <p class="monitor-target">{{ .Target }}</p>
+        {{ if and $.ShowTags .Tags }}<p class="monitor-tags">{{ range .Tags }}<span class="tag">{{ . }}</span>{{ end }}</p>{{ end }}
+        {{ if .Beats }}
+        <div class="uptime-bar{{ if $.OnlyLastHeartbeat }} single{{ end }}">
+          {{ range .Beats }}<span class="uptime-bar-segment {{ .Class }}" title="{{ .At }}"></span>{{ end }}
+        </div>
+        {{ else if .Days }}
+        <div class="uptime-bar{{ if $.OnlyLastHeartbeat }} single{{ end }}">
+          {{ range .Days }}<span class="uptime-bar-segment {{ .Class }}" title="{{ .Date }} {{ percent .Ratio }}"></span>{{ end }}
+        </div>
+        {{ end }}
+        <p class="monitor-uptime">
+          {{ if .HasUptime }}{{ percent .Uptime }} uptime over the last 24 hours{{ else }}no data yet{{ end }}
+        </p>
+        {{ if .HasCert }}<p class="monitor-cert{{ if lt .CertDays 0 }} expired{{ else if lt .CertDays 14 }} soon{{ end }}">{{ if lt .CertDays 0 }}certificate expired {{ .CertDays }} days ago{{ else }}certificate expires in {{ .CertDays }} day(s){{ end }}</p>{{ end }}
+        {{ if and (eq .Status "down") .LastMessage }}<p class="monitor-message">{{ .LastMessage }}</p>{{ end }}
+      </article>
+      {{ end }}
+    </section>
+    {{ end }}
+
+    {{ if .Incidents }}
+    <section class="incidents">
+      <h2>ongoing incidents</h2>
+      {{ range .Incidents }}
+      <div class="incident">
+        <p class="incident-title">{{ .MonitorName }}</p>
+        {{ if .Error }}<p class="incident-body">{{ .Error }}</p>{{ end }}
+        <p class="incident-time">down for {{ .Since }} · started {{ stamp $.Timezone .StartedAt }}{{ if .ProbeID }} · {{ .ProbeID }}{{ end }}</p>
+      </div>
+      {{ end }}
+    </section>
+    {{ end }}
+
+    {{ if .History }}
+    <section class="history">
+      <h2>past incidents</h2>
+      {{ range .History }}
+      <h3 class="history-day">{{ .Date }}</h3>
+      {{ range .Entries }}
+      <div class="incident">
+        <p class="incident-title">{{ .Title }}</p>
+        {{ if .Detail }}<p class="incident-body">{{ .Detail }}</p>{{ end }}
+        <p class="incident-time">{{ stamp $.Timezone .StartedAt }}{{ if .Duration }} · lasted {{ .Duration }}{{ end }}</p>
+      </div>
+      {{ end }}
+      {{ end }}
+      {{ if .OlderURL }}<p class="history-more"><a href="{{ .OlderURL }}">older incidents</a></p>{{ end }}
+    </section>
+    {{ end }}
+
     <footer class="footer">
-      <p>powered by <a href="https://bangzi.app">bangzi</a> — the night watchman's clapper</p>
+      {{ if .Footer }}<div class="footer-text">{{ .Footer }}</div>{{ end }}
+      {{ if .ShowPoweredBy }}<p>powered by <a href="https://github.com/bangzi-dev/bangzi" rel="noopener noreferrer">bangzi</a></p>{{ end }}
+      {{ if .RefreshSec }}<p>refreshed every {{ .RefreshSec }}s{{ if .RSSURL }} · <a href="{{ .RSSURL }}">rss</a>{{ end }}</p>{{ end }}
     </footer>
   </main>
 </body>
