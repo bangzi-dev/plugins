@@ -7,6 +7,10 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- A package icon (`icon.svg`), the Resend mark padded to the square frame the other package icons use. An installed console shows it once the host unpacks a root `icon.*`.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

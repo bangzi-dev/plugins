@@ -7,6 +7,10 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- A package icon (`icon.png`), the WeCom app icon reduced from its App Store artwork to 256px. An installed console shows it once the host unpacks a root `icon.*`.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

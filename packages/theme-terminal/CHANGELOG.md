@@ -7,6 +7,10 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- A square package icon (`icon.svg`): a green prompt chevron and cursor on black, in this theme's own palette. The `logo.svg` header wordmark is a separate file and is untouched. An installed console shows it once the host unpacks a root `icon.*`.
+
 ## [1.1.1] - 2026-12-09
 
 ### Fixed
