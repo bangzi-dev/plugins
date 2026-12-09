@@ -32,7 +32,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/bark"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/bark",
+      "icon": "packages/bark/icon.png"
     },
     {
       "id": "check-mongodb",
@@ -51,7 +52,7 @@
       "kind": "check",
       "hostApiVersion": "^1.1.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
-      "icon": "packages/check-mongodb/logo.svg"
+      "icon": "packages/check-mongodb/icon.svg"
     },
     {
       "id": "check-mysql",
@@ -70,7 +71,7 @@
       "kind": "check",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql",
-      "icon": "packages/check-mysql/logo.svg"
+      "icon": "packages/check-mysql/icon.svg"
     },
     {
       "id": "check-postgres",
@@ -89,7 +90,7 @@
       "kind": "check",
       "hostApiVersion": "^1.1.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres",
-      "icon": "packages/check-postgres/logo.svg"
+      "icon": "packages/check-postgres/icon.svg"
     },
     {
       "id": "check-redis",
@@ -108,7 +109,7 @@
       "kind": "check",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis",
-      "icon": "packages/check-redis/logo.svg"
+      "icon": "packages/check-redis/icon.svg"
     },
     {
       "id": "dingtalk",
@@ -145,7 +146,7 @@
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
-      "icon": "packages/dingtalk/logo.svg"
+      "icon": "packages/dingtalk/icon.svg"
     },
     {
       "id": "feishu",
@@ -177,7 +178,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu",
+      "icon": "packages/feishu/icon.svg"
     },
     {
       "id": "resend",
@@ -217,7 +219,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend",
+      "icon": "packages/resend/icon.svg"
     },
     {
       "id": "serverchan",
@@ -277,7 +280,7 @@
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
-      "icon": "packages/telegram/logo.svg"
+      "icon": "packages/telegram/icon.svg"
     },
     {
       "id": "theme-aurora",
@@ -296,7 +299,7 @@
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora",
-      "icon": "packages/theme-aurora/logo.svg"
+      "icon": "packages/theme-aurora/icon.svg"
     },
     {
       "id": "theme-paper",
@@ -315,7 +318,7 @@
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper",
-      "icon": "packages/theme-paper/logo.svg"
+      "icon": "packages/theme-paper/icon.svg"
     },
     {
       "id": "theme-terminal",
@@ -334,7 +337,7 @@
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
-      "icon": "packages/theme-terminal/logo.svg"
+      "icon": "packages/theme-terminal/icon.svg"
     },
     {
       "id": "wecom",
@@ -366,7 +369,8 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/wecom"
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/wecom",
+      "icon": "packages/wecom/icon.png"
     }
   ]
 }

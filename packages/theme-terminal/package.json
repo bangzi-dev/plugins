@@ -25,6 +25,7 @@
     "README.md",
     "theme.css",
     "logo.svg",
-    "templates/status.html"
+    "templates/status.html",
+    "icon.svg"
   ]
 }

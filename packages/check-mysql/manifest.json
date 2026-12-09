@@ -90,5 +90,6 @@
       }
     }
   },
-  "timeoutMs": 10000
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
 }

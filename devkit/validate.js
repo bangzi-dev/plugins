@@ -19,9 +19,10 @@ const { validateI18n } = require('./i18n');
 const HOST_API_VERSION = '1.2.0';
 const KINDS = ['notifier', 'check', 'theme'];
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
-// The host serves manifest.icon, or a root logo.<ext> when the manifest stays
-// silent, so those are the only extra paths an icon may occupy. The list matches
-// manifest.LogoExtensions in the host: a file that installs can also be served.
+// The host serves manifest.icon, or a root icon.<ext> (legacy root logo.<ext>) when
+// the manifest stays silent, so those are the only extra paths an icon may occupy.
+// The list matches manifest.LogoExtensions in the host: a file that installs can
+// also be served.
 const ICON_EXTENSIONS = ['svg', 'png', 'webp', 'jpg', 'jpeg', 'gif'];
 const ICON_PATH = /^[A-Za-z0-9._@/-]+$/;
 const THEME_FILE_PATTERNS = [
@@ -29,6 +30,7 @@ const THEME_FILE_PATTERNS = [
   /^manifest\.json$/,
   /^README\.md$/,
   /^theme\.css$/,
+  /^icon\.(svg|png|jpg|jpeg|webp|gif)$/,
   /^logo\.(svg|png|jpg|jpeg|webp|gif)$/,
   /^templates\/[A-Za-z0-9._/-]+$/,
 ];
@@ -147,7 +149,7 @@ function extensionOf(file) {
 }
 
 function isRootLogo(file) {
-  return /^logo\.[A-Za-z0-9]+$/.test(file) && ICON_EXTENSIONS.indexOf(extensionOf(file)) >= 0;
+  return /^(icon|logo)\.[A-Za-z0-9]+$/.test(file) && ICON_EXTENSIONS.indexOf(extensionOf(file)) >= 0;
 }
 
 // Mirrors manifest.ValidateIconPath in the host. An icon becomes a URL path and a
@@ -160,7 +162,7 @@ function iconPathProblem(icon) {
   if (icon.charAt(0) === '/') return 'must be relative to the package root, not absolute';
   // A path normalize would rewrite is refused rather than fixed, so the declared
   // name and the shipped file cannot quietly drift apart.
-  if (path.posix.normalize(icon) !== icon) return 'must be a clean relative path such as logo.svg or assets/icon.png';
+  if (path.posix.normalize(icon) !== icon) return 'must be a clean relative path such as icon.svg or assets/icon.png';
   if (icon === '..' || icon.indexOf('../') === 0) return 'must stay inside the package directory';
   if (!ICON_PATH.test(icon)) return 'must only contain letters, digits, dots, dashes, underscores, @ and slashes';
   if (ICON_EXTENSIONS.indexOf(extensionOf(icon)) < 0) return 'must end in one of ' + ICON_EXTENSIONS.join(', ');
@@ -180,10 +182,17 @@ function svgIconProblem(svgText) {
   return null;
 }
 
-// Only an SVG can be inspected without a renderer, and the root logo.svg
+// Only an SVG can be inspected without a renderer, and the root icon.svg
 // convention means the icon is often there even when the manifest stays silent.
 function validateIconGeometry(dir, manifest, report) {
-  const declared = typeof manifest.icon === 'string' && manifest.icon !== '' ? manifest.icon : 'logo.svg';
+  let declared = typeof manifest.icon === 'string' && manifest.icon !== '' ? manifest.icon : null;
+  if (!declared) {
+    for (const ext of ICON_EXTENSIONS) {
+      if (fs.existsSync(path.join(dir, 'icon.' + ext))) { declared = 'icon.' + ext; break; }
+      if (fs.existsSync(path.join(dir, 'logo.' + ext))) { declared = 'logo.' + ext; break; }
+    }
+    if (!declared) return;
+  }
   if (extensionOf(declared) !== 'svg') return;
   const file = path.join(dir, declared);
   if (!fs.existsSync(file)) return;
@@ -209,7 +218,7 @@ function validatePluginFiles(files, manifest, report) {
     if (REQUIRED_PLUGIN_FILES.indexOf(file) >= 0) continue;
     if (isRootLogo(file) || file === manifest.icon) continue;
     report.errors.push(
-      'package.json files: "' + file + '" is not one of ' + REQUIRED_PLUGIN_FILES.join(', ') + ', logo.<image> or manifest.icon'
+      'package.json files: "' + file + '" is not one of ' + REQUIRED_PLUGIN_FILES.join(', ') + ', icon.<image> or manifest.icon'
     );
   }
 }

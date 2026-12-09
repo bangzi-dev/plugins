@@ -10,6 +10,7 @@ renders the status page.
 | File | Purpose |
 |---|---|
 | `theme.css` | The whole look, driven by `--bangzi-*` custom properties |
+| `icon.svg` | Square icon shown in the market and the plugin console |
 | `logo.svg` | Optional logo shown in the status page header |
 | `templates/status.html` | Optional status page template override |
 

@@ -26,9 +26,9 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const PACKAGES = path.join(ROOT, 'packages');
 
-// market.allowedFiles plus the logo convention in unpack.go.
+// market.allowedFiles plus the icon/logo conventions in unpack.go.
 const ALLOWED_FILES = new Set(['package.json', 'manifest.json', 'index.js', 'README.md', 'theme.css', 'status.html']);
-const ALLOWED_PATTERNS = [/^logo\.(svg|png|webp|jpg|jpeg|gif)$/, /^assets\//, /^templates\//];
+const ALLOWED_PATTERNS = [/^icon\.(svg|png|webp|jpg|jpeg|gif)$/, /^logo\.(svg|png|webp|jpg|jpeg|gif)$/, /^assets\//, /^templates\//];
 // Without index.js a notifier or check loads nothing; a theme needs its files.
 const REQUIRED_FILES = new Set(['package.json', 'manifest.json']);
 
