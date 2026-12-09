@@ -7,6 +7,10 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- A square package icon (`icon.svg`): a paper sheet with ruled lines and a lead-in, in this theme's own palette. The `logo.svg` header wordmark is a separate file and is untouched. An installed console shows it once the host unpacks a root `icon.*`.
+
 ### Fixed
 
 - Incidents no longer keep the host's card chrome (background and left border) around the theme's ruled entries.
