@@ -177,3 +177,165 @@ body {
   width: auto;
   filter: grayscale(1) brightness(1.4);
 }
+
+/* Sections the host renders around the monitors. */
+
+.status-header .status-description {
+  color: var(--bangzi-fg);
+  margin: 0.5rem 0 0;
+}
+
+.status-banner {
+  border: 1px solid var(--bangzi-border);
+  padding: 0.625rem 0.875rem;
+  margin: 0 0 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8125rem;
+}
+
+.status-banner.up {
+  border-color: var(--bangzi-up);
+  color: var(--bangzi-up);
+}
+
+.status-banner.down {
+  border-color: var(--bangzi-down);
+  color: var(--bangzi-down);
+}
+
+.status-banner.degraded,
+.status-banner.maintenance {
+  border-color: var(--bangzi-degraded);
+  color: var(--bangzi-degraded);
+}
+
+.status-banner.pending,
+.status-banner.empty {
+  color: var(--bangzi-muted);
+}
+
+.announcements h2,
+.maintenances h2,
+.incidents h2,
+.history h2,
+.group-name {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--bangzi-muted);
+  margin: 1.75rem 0 0.625rem;
+}
+
+.group-name::before {
+  content: "## ";
+}
+
+.announcement,
+.maintenance {
+  background: var(--bangzi-card);
+  border: 1px solid var(--bangzi-border);
+  border-left-width: 2px;
+  padding: 0.75rem 0.875rem;
+  margin-bottom: 0.75rem;
+}
+
+.announcement.warning,
+.announcement.danger {
+  border-left-color: var(--bangzi-degraded);
+}
+
+.announcement.danger {
+  border-left-color: var(--bangzi-down);
+}
+
+.announcement.success {
+  border-left-color: var(--bangzi-up);
+}
+
+.announcement.pinned {
+  box-shadow: inset 0 0 0 1px var(--bangzi-border);
+}
+
+.maintenance {
+  border-left-color: var(--bangzi-accent);
+}
+
+.announcement-title,
+.maintenance-title {
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.announcement-body p,
+.maintenance-body p {
+  margin: 0 0 0.375rem;
+}
+
+.announcement-time,
+.maintenance-time,
+.incident-time,
+.monitor-target,
+.monitor-tags,
+.monitor-cert,
+.monitor-message {
+  color: var(--bangzi-muted);
+  font-size: 0.75rem;
+  margin: 0.25rem 0 0;
+}
+
+.monitor-status.maintenance {
+  color: var(--bangzi-accent);
+}
+
+.monitor-status.maintenance::after {
+  content: " MAINT";
+}
+
+.monitor-name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.monitor-name a:hover {
+  text-decoration: underline;
+}
+
+.monitor-tags .tag {
+  border: 1px solid var(--bangzi-border);
+  padding: 0 0.375rem;
+  margin-right: 0.25rem;
+}
+
+.monitor-cert.soon {
+  color: var(--bangzi-degraded);
+}
+
+.monitor-cert.expired,
+.monitor-message {
+  color: var(--bangzi-down);
+}
+
+.incident-body {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.history-day {
+  font-size: 0.75rem;
+  color: var(--bangzi-muted);
+  margin: 1rem 0 0.375rem;
+}
+
+.history-more a {
+  color: var(--bangzi-accent);
+}
+
+.footer p {
+  margin: 0.25rem 0 0;
+}
+
+.footer-text {
+  margin: 0 0 0.5rem;
+}
