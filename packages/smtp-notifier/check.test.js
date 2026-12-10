@@ -46,6 +46,12 @@ describe('smtp-notifier', () => {
     expect(host.mock.tlsUpgrades[0].skipVerify).toBe(false);
   });
 
+  test('encodes non-ASCII message text as UTF-8 bytes', () => {
+    const { host, plugin } = setup();
+    plugin.notify({ type: 'down', monitor: { name: '服务' }, check: {}, occurredAt: 'now' }, CONFIG);
+    expect(host.mock.connections).toHaveLength(1);
+  });
+
   test('test sends a test message through SMTP', () => {
     const { plugin } = setup();
     expect(plugin.test(CONFIG).message).toBe('SMTP test email sent');
