@@ -7,6 +7,12 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
+### Added
+
+- First release published through GitHub Actions trusted publishing, validating the trusted publisher configured after the manual bootstrap publish of 1.0.0.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "id": "smtp-notifier",
   "name": "SMTP Email",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApiVersion": "^1.3.0",
   "kind": "notifier",
   "description": "Send Bangzi notifications through an operator-configured SMTP server",

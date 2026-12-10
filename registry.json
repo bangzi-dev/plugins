@@ -5,7 +5,7 @@
     {
       "id": "aliyun-sms",
       "name": "Aliyun SMS",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
       "i18n": {
         "zh": {
@@ -203,7 +203,7 @@
     {
       "id": "discord",
       "name": "Discord Webhook",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
       "i18n": {
         "zh": {
@@ -271,7 +271,7 @@
     {
       "id": "ntfy",
       "name": "ntfy",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",
       "i18n": {
         "zh": {
@@ -301,7 +301,7 @@
     {
       "id": "pagerduty",
       "name": "PagerDuty",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
       "i18n": {
         "zh": {
@@ -331,7 +331,7 @@
     {
       "id": "pushover",
       "name": "Pushover",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
       "i18n": {
         "zh": {
@@ -435,7 +435,7 @@
     {
       "id": "slack",
       "name": "Slack Webhook",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
       "i18n": {
         "zh": {
@@ -465,7 +465,7 @@
     {
       "id": "smtp-notifier",
       "name": "SMTP Email",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Send Bangzi notifications through an operator-configured SMTP server",
       "i18n": {
         "zh": {
