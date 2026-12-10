@@ -1,7 +1,7 @@
 {
   "id": "notifier-dingtalk",
   "name": "DingTalk Group Robot",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",

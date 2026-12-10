@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-notifier-ntfy",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Bangzi notifier plugin for the ntfy.sh push service",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

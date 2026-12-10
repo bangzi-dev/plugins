@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-notifier-pagerduty",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Bangzi notifier plugin for PagerDuty Events API v2 incidents",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

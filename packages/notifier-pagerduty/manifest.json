@@ -1,7 +1,7 @@
 {
   "id": "notifier-pagerduty",
   "name": "PagerDuty",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",

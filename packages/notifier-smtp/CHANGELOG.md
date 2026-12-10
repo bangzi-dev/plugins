@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-11
+
 ### Added
 - SMTP notifier using an administrator-configured endpoint-scoped TCP permission.
 - AUTH LOGIN fallback when AUTH PLAIN is not advertised, and a HELO fallback when EHLO is refused.

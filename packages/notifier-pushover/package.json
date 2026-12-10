@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-notifier-pushover",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Bangzi notifier plugin for Pushover push notifications",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

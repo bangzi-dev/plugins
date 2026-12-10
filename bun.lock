@@ -34,59 +34,59 @@
     },
     "packages/notifier-aliyun-sms": {
       "name": "@bangzi-dev/plugin-notifier-aliyun-sms",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-bark": {
       "name": "@bangzi-dev/plugin-notifier-bark",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-dingtalk": {
       "name": "@bangzi-dev/plugin-notifier-dingtalk",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-discord": {
       "name": "@bangzi-dev/plugin-notifier-discord",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-feishu": {
       "name": "@bangzi-dev/plugin-notifier-feishu",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-ntfy": {
       "name": "@bangzi-dev/plugin-notifier-ntfy",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-pagerduty": {
       "name": "@bangzi-dev/plugin-notifier-pagerduty",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-pushover": {
       "name": "@bangzi-dev/plugin-notifier-pushover",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-resend": {
       "name": "@bangzi-dev/plugin-notifier-resend",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-serverchan": {
       "name": "@bangzi-dev/plugin-notifier-serverchan",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-slack": {
       "name": "@bangzi-dev/plugin-notifier-slack",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-smtp": {
       "name": "@bangzi-dev/plugin-notifier-smtp",
-      "version": "1.0.1",
+      "version": "1.0.2",
     },
     "packages/notifier-telegram": {
       "name": "@bangzi-dev/plugin-notifier-telegram",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/notifier-wecom": {
       "name": "@bangzi-dev/plugin-notifier-wecom",
-      "version": "1.1.0",
+      "version": "1.1.1",
     },
     "packages/theme-aurora": {
       "name": "@bangzi-dev/plugin-theme-aurora",

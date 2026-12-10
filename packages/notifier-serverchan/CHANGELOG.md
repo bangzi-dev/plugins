@@ -7,6 +7,12 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
+### Added
+
+- First release under the `notifier-` name, published through GitHub Actions trusted publishing to validate the trusted publisher configured after the rename.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "id": "notifier-telegram",
   "name": "Telegram Bot",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to a Telegram chat through the Bot API",
