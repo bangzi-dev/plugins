@@ -1,0 +1,13 @@
+{
+  "name": "@bangzi-dev/plugin-smtp-notifier",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin for operator-configured SMTP servers",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": { "type": "git", "url": "https://github.com/bangzi-dev/plugins.git", "directory": "packages/smtp-notifier" },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/smtp-notifier",
+  "main": "index.js",
+  "keywords": ["bangzi", "uptime", "notification", "smtp", "email"],
+  "publishConfig": { "access": "public" },
+  "files": ["package.json", "manifest.json", "index.js", "README.md"]
+}
