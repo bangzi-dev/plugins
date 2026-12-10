@@ -57,7 +57,7 @@ const host = createMockHost({
   config: { accessToken: 'abc' },
 });
 
-const { plugin } = loadPlugin('packages/dingtalk', host);
+const { plugin } = loadPlugin('packages/notifier-dingtalk', host);
 plugin.notify(event, { accessToken: 'abc', secret: 's' });
 
 console.log(host.mock.requests); // [{ method, url, headers, body, timeoutMs }]
@@ -206,7 +206,7 @@ disk disagrees.
 
 ```
 bunx bangzi-plugin-validate --all
-bunx bangzi-plugin-validate packages/dingtalk packages/feishu
+bunx bangzi-plugin-validate packages/notifier-dingtalk packages/notifier-feishu
 ```
 
 It checks:

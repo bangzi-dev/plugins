@@ -1,0 +1,29 @@
+{
+  "name": "@bangzi-dev/plugin-notifier-serverchan",
+  "version": "1.1.0",
+  "description": "Bangzi notifier plugin for ServerChan (Server酱) push notifications",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/notifier-serverchan"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-serverchan",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "notifier-serverchan"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md"
+  ]
+}

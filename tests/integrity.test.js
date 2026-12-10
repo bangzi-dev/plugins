@@ -21,7 +21,7 @@ describe('the integrity pin', () => {
 
   test('sits next to the version it pins, and unknown keys survive a rewrite', () => {
     const entry = {
-      id: 'bark',
+      id: 'notifier-bark',
       version: '1.1.0',
       hostApiVersion: '^1.0.0',
       homepage: 'https://example.invalid',

@@ -32,8 +32,8 @@ in except where noted.
 | `scripts/first-publish.js` | manual first publish of brand-new packages (never on npm) in `--prepare` / `--publish` (one OTP) / `--pin` phases — see "First-publish bootstrap" below |
 
 `assets/example-configs.json` has fake-credential configs for the six
-webhook/SMS notifiers shipped in PR #7 (discord, slack, pagerduty,
-aliyun-sms, ntfy, pushover) to copy from.
+webhook/SMS notifiers shipped in PR #7 (notifier-discord, notifier-slack, notifier-pagerduty,
+notifier-aliyun-sms, notifier-ntfy, notifier-pushover) to copy from.
 
 ## Prerequisites
 
@@ -71,7 +71,7 @@ publish workflow re-pins from npm after the tag publish.
 ### 2. Start the mini registry
 
 ```bash
-PACKS_DIR=… IDS=discord,slack PORT=14873 \
+PACKS_DIR=… IDS=notifier-discord,notifier-slack PORT=14873 \
 REGISTRY_JSON=$PWD/registry.json \
 bun .agents/skills/plugin-local-test/scripts/mini-registry.js &
 ```
@@ -129,12 +129,12 @@ the real service and its error parsing works:
 
 | plugin | fake-credential response that means "wiring is correct" |
 |---|---|
-| discord | `Unknown Webhook (code 10015) (HTTP 404)` |
-| slack | `no_team` / `no_service` (HTTP 404) |
-| pagerduty | `Invalid routing key (HTTP 400)` — plain text, not JSON |
-| aliyun-sms | `InvalidAccessKeyId.NotFound` — the gateway looked up the key, so the signature construction was accepted well enough to get that far |
-| pushover | `application token is invalid (HTTP 400)` |
-| ntfy | `ok:true` — public topics need no account; use a random topic (`"topic": "AUTO"` in configs) and the delivery is fully real |
+| notifier-discord | `Unknown Webhook (code 10015) (HTTP 404)` |
+| notifier-slack | `no_team` / `no_service` (HTTP 404) |
+| notifier-pagerduty | `Invalid routing key (HTTP 400)` — plain text, not JSON |
+| notifier-aliyun-sms | `InvalidAccessKeyId.NotFound` — the gateway looked up the key, so the signature construction was accepted well enough to get that far |
+| notifier-pushover | `application token is invalid (HTTP 400)` |
+| notifier-ntfy | `ok:true` — public topics need no account; use a random topic (`"topic": "AUTO"` in configs) and the delivery is fully real |
 
 The stored message will carry goja frames (`at send (index.js:…)`) after
 the plugin's own sentence — judge the sentence, and confirm no credential
@@ -152,7 +152,7 @@ never paste secrets into a PR). Same `--format` as
   use throwaway channels/services and revoke the webhook/key afterwards.
 - Aliyun SMS: the test button sends a real, billed SMS. Use your own
   number, sign name, and a template with `${name}`/`${status}`/`${url}`.
-- ntfy needs nothing: any random topic delivers.
+- notifier-ntfy needs nothing: any random topic delivers.
 
 ### 7. Cleanup
 
@@ -220,7 +220,7 @@ What the phases do, and the traps each one exists for:
   however it got into the index — check with
   `curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-<id>` rather
   than trusting the manifest version. (As of PR #7's release,
-  `smtp-notifier` was in exactly this state alongside the six new
+  `notifier-smtp` was in exactly this state alongside the six new
   notifiers.)
 - The OTP itself ends up in the shell command that spends it; that is
   acceptable precisely because it expires in seconds. The long-lived

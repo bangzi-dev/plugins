@@ -1,0 +1,86 @@
+{
+  "id": "notifier-aliyun-sms",
+  "name": "Aliyun SMS",
+  "version": "1.0.1",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
+  "i18n": {
+    "zh": {
+      "name": "阿里云短信",
+      "description": "通过阿里云短信（SendSms）以 HMAC-SHA1 签名把可用性告警发送为短信",
+      "config": {
+        "accessKeyId": {
+          "title": "访问密钥 ID",
+          "description": "阿里云访问密钥的 AccessKey ID"
+        },
+        "accessKeySecret": {
+          "title": "访问密钥 Secret",
+          "description": "与 AccessKey ID 配对的访问密钥，用于请求签名"
+        },
+        "signName": {
+          "title": "短信签名",
+          "description": "在阿里云短信控制台审核通过的签名名称，如“Bangzi监控”"
+        },
+        "templateCode": {
+          "title": "模板 CODE",
+          "description": "包含 ${name}、${status}、${url} 变量的模板 CODE，例如 SMS_123456789"
+        },
+        "phoneNumbers": {
+          "title": "接收手机号",
+          "description": "以逗号分隔的接收手机号"
+        },
+        "region": {
+          "title": "区域 ID",
+          "description": "阿里云区域 ID，默认 cn-hangzhou"
+        }
+      }
+    }
+  },
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-aliyun-sms",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["dysmsapi.aliyuncs.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["accessKeyId", "accessKeySecret", "signName", "templateCode", "phoneNumbers"],
+    "properties": {
+      "accessKeyId": {
+        "type": "string",
+        "title": "AccessKey ID",
+        "description": "Alibaba Cloud AccessKey ID"
+      },
+      "accessKeySecret": {
+        "type": "string",
+        "title": "AccessKey Secret",
+        "format": "password",
+        "description": "The AccessKey secret paired with the ID; used to sign each request"
+      },
+      "signName": {
+        "type": "string",
+        "title": "Sign name",
+        "description": "The approved SMS sign name, e.g. BangziMonitor"
+      },
+      "templateCode": {
+        "type": "string",
+        "title": "Template code",
+        "description": "Template with ${name}, ${status} and ${url} variables, e.g. SMS_123456789"
+      },
+      "phoneNumbers": {
+        "type": "string",
+        "title": "Phone numbers",
+        "description": "Comma-separated recipient mobile numbers"
+      },
+      "region": {
+        "type": "string",
+        "title": "Region ID",
+        "default": "cn-hangzhou",
+        "description": "Alibaba Cloud region ID"
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

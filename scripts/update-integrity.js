@@ -11,7 +11,7 @@
 // artifact itself.
 //
 //   bun run scripts/update-integrity.js           # fill or refresh every entry
-//   bun run scripts/update-integrity.js bark      # one or more ids
+//   bun run scripts/update-integrity.js notifier-bark# one or more ids
 //   bun run scripts/update-integrity.js --check   # fail if a pin is stale
 //
 // A version npm does not have yet is reported and skipped, not failed: a release

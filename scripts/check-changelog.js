@@ -4,7 +4,7 @@
 // Checks every package's CHANGELOG.md against the version it ships.
 //
 //   bun run scripts/check-changelog.js                 # every package
-//   bun run scripts/check-changelog.js bark dingtalk   # named packages
+//   bun run scripts/check-changelog.js notifier-bark notifier-dingtalk   # named packages
 //   bun run scripts/check-changelog.js --changed <ref> # every package, plus the
 //                                                      # PR gate: a version that
 //                                                      # moved since <ref> needs

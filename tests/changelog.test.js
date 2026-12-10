@@ -46,25 +46,25 @@ describe('CHANGELOG.md', () => {
 
   test('a version bump without a changelog change fails the diff gate', () => {
     const errors = versionChangeErrors(
-      ['packages/bark/package.json', 'packages/bark/manifest.json'],
-      [{ id: 'bark', from: '1.1.0', to: '1.2.0' }]
+      ['packages/notifier-bark/package.json', 'packages/notifier-bark/manifest.json'],
+      [{ id: 'notifier-bark', from: '1.1.0', to: '1.2.0' }]
     );
     expect(errors.length).toBe(1);
-    expect(errors[0]).toContain('packages/bark/CHANGELOG.md was not updated');
+    expect(errors[0]).toContain('packages/notifier-bark/CHANGELOG.md was not updated');
   });
 
   test('a version bump with a changelog change passes the diff gate', () => {
     const errors = versionChangeErrors(
-      ['packages/bark/package.json', 'packages/bark/CHANGELOG.md'],
-      [{ id: 'bark', from: '1.1.0', to: '1.2.0' }]
+      ['packages/notifier-bark/package.json', 'packages/notifier-bark/CHANGELOG.md'],
+      [{ id: 'notifier-bark', from: '1.1.0', to: '1.2.0' }]
     );
     expect(errors).toEqual([]);
   });
 
   test('an unchanged version needs no changelog change', () => {
     const errors = versionChangeErrors(
-      ['packages/bark/plugin.ts'],
-      [{ id: 'bark', from: '1.1.0', to: '1.1.0' }]
+      ['packages/notifier-bark/plugin.ts'],
+      [{ id: 'notifier-bark', from: '1.1.0', to: '1.1.0' }]
     );
     expect(errors).toEqual([]);
   });

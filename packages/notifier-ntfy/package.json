@@ -1,0 +1,31 @@
+{
+  "name": "@bangzi-dev/plugin-notifier-ntfy",
+  "version": "1.0.1",
+  "description": "Bangzi notifier plugin for the ntfy.sh push service",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/notifier-ntfy"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-ntfy",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "notifier-ntfy",
+    "push"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md",
+    "icon.svg"
+  ]
+}
