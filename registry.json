@@ -124,7 +124,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:ba52b332e5b3002cde78d9c32b1bc98afc6c659feb36687cc6a2216ecb01cd93",
+      "integrity": "sha256:974fc42c67cf6cc92a6916763250774a0cab715f68deff555b1cd325a752ae90",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-aliyun-sms",
       "icon": "packages/notifier-aliyun-sms/icon.svg"
     },
@@ -158,7 +158,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:a5182a6273c9a0c551da31594dfd8c2daafacab574b4e9d235ad74c63d2a05c2",
+      "integrity": "sha256:178d624102e33bd64e7501b11b4d4080a6bdc43a653f4c142bf66b1945362b55",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-bark",
       "icon": "packages/notifier-bark/icon.png"
     },
@@ -196,7 +196,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:2cc4cd694c37d9fda1fdee1ea84f167c606e602679d580d458bbbf6713419980",
+      "integrity": "sha256:cec9b00b98d11e1f6aecfee7bc1001478a9d1f8a55930e76a492ea19ab3655be",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-dingtalk",
       "icon": "packages/notifier-dingtalk/icon.svg"
     },
@@ -230,7 +230,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:0d6bbaf13725d78a4b6697c24566e755411a6f247dae495468bef999b3602cd8",
+      "integrity": "sha256:d1d94580e83edd6f18ca7cb99753ee1c57b6921ce7ef8cbc8b21941bfc5a02b0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-discord",
       "icon": "packages/notifier-discord/icon.svg"
     },
@@ -264,7 +264,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:30f0fd05c05eadfcc1e541ced6554de03f0a13626f73790b9b5412df730237b4",
+      "integrity": "sha256:285bf79bc027a697886600f4dce0d97c21d8caa3ce1d1481b5430a5511616c66",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-feishu",
       "icon": "packages/notifier-feishu/icon.svg"
     },
@@ -294,7 +294,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:838ed4b5d35ed84818be26d88a1d0ad6db12f1f6a6e4be5b893571c1fe4824ce",
+      "integrity": "sha256:de4497e9ff3a9d88f5678064ba887691e43dfd7617d4218f718b9865d7157125",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-ntfy",
       "icon": "packages/notifier-ntfy/icon.svg"
     },
@@ -324,7 +324,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:a4eb202511afe1b23e704c3df45662f3afe643f3cc788be665160d014d8c7526",
+      "integrity": "sha256:98223e0f1a3507ef8b6559cfd08837539a5fee1fa1fc0d4dcfd55d9ddfc76adb",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pagerduty",
       "icon": "packages/notifier-pagerduty/icon.svg"
     },
@@ -358,7 +358,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:1d2d13616b899cea3c3f72a0452c75b35fbebb8606cfcb99f0fb205473adc928",
+      "integrity": "sha256:c74caf60b7a087df2ed91b3d8a883c1e9a82613a29010e4894bb0e29e208ad75",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pushover",
       "icon": "packages/notifier-pushover/icon.svg"
     },
@@ -400,7 +400,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:097a3fb08b4cfd7d05e7d310d7ec2dc340a2e81f5c91eb7c671b697cd44ac230",
+      "integrity": "sha256:521ecf46b8ccb3f1d824a451f9abe0f85c963c8428abbccab3b403e49bd9351c",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-resend",
       "icon": "packages/notifier-resend/icon.svg"
     },
@@ -429,7 +429,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:74bf82792d752416a103d024e5194781de14751b4537d5b9776385562eca4ddf",
+      "integrity": "sha256:d928a32a3a6cd2cd9ff5c104dbf13dd2c6a492e7259e954bf9d68259ad9ed1ad",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-serverchan"
     },
     {
@@ -458,7 +458,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:4b38cfef96fcb9d4f208274958503c9e3cb8ae58fa3872e4acc33756d39c152c",
+      "integrity": "sha256:f4c8b538f65ac795ce15f163cf3611724e939c70900c80c3a91c801e9c9b67c2",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-slack",
       "icon": "packages/notifier-slack/icon.svg"
     },
@@ -504,7 +504,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.3.0",
-      "integrity": "sha256:c7637b7e5719904ec7506ea7b5613e85ff796f5ac45cd5badf4d2b549d523e03",
+      "integrity": "sha256:77f1c8bdf449b0a63b96ff8812ff897ceb9ae40d83ad9afb226f7aca5eece536",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-smtp"
     },
     {
@@ -537,7 +537,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:6c273657aec2a1fb8487967206058b391f905ccfe3f274ed219f38e9c38ffc3a",
+      "integrity": "sha256:5feb3a6c26b419859dc83e9fefd2a0b147ab7d4799bef97212949cd9ee724602",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-telegram",
       "icon": "packages/notifier-telegram/icon.svg"
     },
@@ -571,7 +571,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:8430581ca0a7d9a04b3ff79d956ad8f60a3374fd89d38cd576e7ce26821dece8",
+      "integrity": "sha256:b202cdf21f498d20230dba01bb6f49893407863a2903f549c6b60a5e7fa6154b",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-wecom",
       "icon": "packages/notifier-wecom/icon.png"
     },
