@@ -76,7 +76,27 @@ function hostAllowed(patterns, hostname) {
   return false;
 }
 
-function createHttp(options, records) {
+// The configured endpoint, derived from the net options. Stating
+// endpointHost/endpointPort is enough — the legacy `endpoint: true` flag is
+// still accepted — so forgetting the flag cannot silently disable the
+// restriction the real host enforces.
+function deriveEndpoint(netOptions) {
+  const o = netOptions || {};
+  const host = String(o.endpointHost || '');
+  const port = Number(o.endpointPort || 0);
+  if (!o.endpoint && !host && !port) return null;
+  return { host, port };
+}
+
+function normalizeMockHost(host) {
+  return String(host || '').trim().toLowerCase().replace(/\.$/, '');
+}
+
+function sameMockHost(a, b) {
+  return normalizeMockHost(a) === normalizeMockHost(b);
+}
+
+function createHttp(options, records, endpoint) {
   const responses = Array.isArray(options.responses) ? options.responses.slice() : [];
   const handler = typeof options.handler === 'function' ? options.handler : null;
   const fallback = options.fallback || { status: 200, body: '{}', headers: {} };
@@ -92,6 +112,10 @@ function createHttp(options, records) {
       timeoutMs: o.timeoutMs === undefined ? null : o.timeoutMs,
     };
     records.push(request);
+
+    // Like the real host, an endpoint-scoped plugin has no HTTP at all —
+    // the mock must not offer a capability the host refuses.
+    if (endpoint) throw new Error('host.http: HTTP is unavailable to endpoint-scoped plugins');
 
     const hostname = hostnameOf(request.url);
     if (!hostname) throw new Error('host.http: not an absolute http(s) URL: ' + request.url);
@@ -194,13 +218,37 @@ function createKv(store) {
 }
 
 function createNet(options, records) {
+  const endpoint = deriveEndpoint(options);
+  function assertEndpoint(host, port, transport) {
+    if (!endpoint) return;
+    if (transport !== 'tcp' || !sameMockHost(host, endpoint.host) || Number(port) !== endpoint.port) {
+      throw new Error('host.net: destination is outside the configured endpoint');
+    }
+  }
   const routes = options.routes || {};
   const udpRoutes = options.udpRoutes || {};
 
+  // Route keys are the test author's spelling of host:port; match them the
+  // way the endpoint check does (case- and root-dot-insensitive) so a
+  // plugin dialing MAIL.example.test. still lands on the registered route.
+  function findRoute(table, host, port) {
+    const key = String(host) + ':' + String(port);
+    if (table[key]) return table[key];
+    for (const candidate of Object.keys(table)) {
+      const idx = candidate.lastIndexOf(':');
+      if (idx < 0) continue;
+      if (Number(candidate.slice(idx + 1)) === Number(port) && sameMockHost(candidate.slice(0, idx), host)) {
+        return table[candidate];
+      }
+    }
+    return undefined;
+  }
+
   function connect(opts) {
     const o = opts || {};
+    assertEndpoint(o.host, o.port, 'tcp');
     const key = String(o.host) + ':' + String(o.port);
-    const handler = routes[key];
+    const handler = findRoute(routes, o.host, o.port);
     if (!handler) throw new Error('mock host: no TCP route registered for ' + key);
     const record = { host: o.host, port: o.port, tls: !!o.tls, timeoutMs: o.timeoutMs, upgraded: false };
     records.connections.push(record);
@@ -225,7 +273,7 @@ function createNet(options, records) {
         tlsListeners.push(fn);
       },
       push(bytes) {
-        pending = Buffer.concat([pending, toBuffer(bytes)]);
+        pending = Buffer.concat([pending, typeof bytes === 'string' ? Buffer.from(bytes, 'utf8') : toBuffer(bytes)]);
       },
       end() {
         pending = Buffer.alloc(0);
@@ -286,8 +334,9 @@ function createNet(options, records) {
 
   function udp(opts) {
     const o = opts || {};
+    assertEndpoint(o.host, o.port, 'udp');
     const key = String(o.host) + ':' + String(o.port);
-    const handler = udpRoutes[key];
+    const handler = findRoute(udpRoutes, o.host, o.port);
     if (!handler) throw new Error('mock host: no UDP route registered for ' + key);
     const send = Buffer.from(String(o.send), 'base64');
     records.datagrams.push({ host: o.host, port: o.port, send: send.toString('base64') });
@@ -304,7 +353,7 @@ function createNet(options, records) {
  * Builds a mock `host` object.
  *
  * options.http      { handler, responses, fallback, network } — scripted HTTP
- * options.net       { routes: { 'host:port': controller => {} }, udpRoutes }
+ * options.net       { routes: { 'host:port': controller => {} }, udpRoutes, endpointHost, endpointPort, endpoint }
  * options.config    object backing `host.config.get`
  * options.kv        object of pre-seeded key/value pairs
  * options.now       function returning a fixed timestamp (for signing tests)
@@ -323,7 +372,7 @@ function createMockHost(options) {
   if (opts.network && !httpOptions.network) httpOptions.network = opts.network;
 
   const host = {
-    http: createHttp(httpOptions, records.requests),
+    http: createHttp(httpOptions, records.requests, deriveEndpoint(opts.net)),
     crypto: createCrypto(),
     config: {
       get(key) {
