@@ -1,5 +1,7 @@
 # Bangzi plugins
 
+[![CI](https://github.com/bangzi-dev/plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/bangzi-dev/plugins/actions/workflows/ci.yml)
+
 Official plugin monorepo for [Bangzi](https://github.com/bangzi-dev/bangzi), a
 lightweight self-hosted uptime monitor. This repository *is* the market that
 every console shows, so it serves three readers:
@@ -19,31 +21,58 @@ channel nobody shipped, and
   build time rather than published.
 - `tests/` — the test suite (Bun's runner) covering every plugin.
 
+<details>
+<summary>Contents</summary>
+
+- [Plugins](#plugins)
+  - [Naming and display names](#naming-and-display-names)
+- [Themes](#themes)
+- [Installing one](#installing-one)
+- [The plugin contract in one minute](#the-plugin-contract-in-one-minute)
+- [Writing a plugin](#writing-a-plugin)
+  - [Icons](#icons)
+  - [Localized text](#localized-text)
+  - [The text a failure prints](#the-text-a-failure-prints)
+- [Registry schema](#registry-schema)
+- [Working on this repository](#working-on-this-repository)
+  - [Try it on a running instance](#try-it-on-a-running-instance)
+- [Contributing a community plugin](#contributing-a-community-plugin)
+  - [Before you propose a notifier](#before-you-propose-a-notifier)
+  - [Adding the entry](#adding-the-entry)
+- [Publishing an official plugin](#publishing-an-official-plugin)
+  - [Trusted publishing](#trusted-publishing)
+  - [First publish of a brand-new package](#first-publish-of-a-brand-new-package)
+- [License](#license)
+
+</details>
+
 ## Plugins
 
 | id | kind | what it does |
 |---|---|---|
-| [notifier-bark](packages/notifier-bark) | notifier | Bark iOS push, the official server or a self-hosted one |
 | [notifier-aliyun-sms](packages/notifier-aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
-| [notifier-telegram](packages/notifier-telegram) | notifier | Telegram Bot API `sendMessage` |
-| [notifier-resend](packages/notifier-resend) | notifier | Email through the Resend API |
-| [notifier-smtp](packages/notifier-smtp) | notifier | Email through an operator-configured SMTP server |
+| [notifier-bark](packages/notifier-bark) | notifier | Bark iOS push, the official server or a self-hosted one |
 | [notifier-dingtalk](packages/notifier-dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
-| [notifier-feishu](packages/notifier-feishu) | notifier | Feishu custom bot with body signature |
-| [notifier-wecom](packages/notifier-wecom) | notifier | WeCom group robot, markdown or text |
-| [notifier-serverchan](packages/notifier-serverchan) | notifier | ServerChan push to WeChat |
 | [notifier-discord](packages/notifier-discord) | notifier | Discord incoming webhook, coloured embed |
-| [notifier-slack](packages/notifier-slack) | notifier | Slack incoming webhook, Block Kit blocks |
-| [notifier-pagerduty](packages/notifier-pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
+| [notifier-feishu](packages/notifier-feishu) | notifier | Feishu custom bot with body signature |
 | [notifier-ntfy](packages/notifier-ntfy) | notifier | ntfy.sh topic publishing via the JSON API |
+| [notifier-pagerduty](packages/notifier-pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
 | [notifier-pushover](packages/notifier-pushover) | notifier | Pushover app push, down alerts at high priority |
+| [notifier-resend](packages/notifier-resend) | notifier | Email through the Resend API |
+| [notifier-serverchan](packages/notifier-serverchan) | notifier | ServerChan push to WeChat |
+| [notifier-slack](packages/notifier-slack) | notifier | Slack incoming webhook, Block Kit blocks |
+| [notifier-smtp](packages/notifier-smtp) | notifier | Email through an operator-configured SMTP server |
+| [notifier-telegram](packages/notifier-telegram) | notifier | Telegram Bot API `sendMessage` |
+| [notifier-wecom](packages/notifier-wecom) | notifier | WeCom group robot, markdown or text |
+| [check-mongodb](packages/check-mongodb) | check | MongoDB: OP_MSG, hello, SCRAM-SHA-256, ping |
 | [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |
-| [check-mongodb](packages/check-mongodb) | check | MongoDB: OP_MSG, hello, SCRAM-SHA-256, ping |
-| [theme-terminal](packages/theme-terminal) | theme | Green-on-black terminal status page |
-| [theme-paper](packages/theme-paper) | theme | Light editorial status page |
 | [theme-aurora](packages/theme-aurora) | theme | Dark aurora gradient status page |
+| [theme-paper](packages/theme-paper) | theme | Light editorial status page |
+| [theme-terminal](packages/theme-terminal) | theme | Green-on-black terminal status page |
+
+### Naming and display names
 
 The `id` is the registry id and the npm suffix; the console prints each
 package's manifest `name` — `Bark Push`, `Feishu Custom Bot`,
@@ -273,7 +302,7 @@ understand rather than ignoring fields it has never been taught:
 
 `integrity` is `sha256:<hex>` over the **packed tarball npm serves** — not over
 this checkout. The two differ as soon as the working tree moves ahead of a
-release (the notifier-bark icon, for instance, was added after 1.1.0 shipped), so the pin
+release (an icon added locally after a release, for instance), so the pin
 is computed from the published artifact:
 
 ```bash
@@ -284,9 +313,13 @@ bun run check:integrity     # CI: download each published tarball and compare
 
 `check:integrity` skips a version npm does not have yet, because a release pull
 request necessarily lands before the publish that creates it. The publish
-workflow closes that gap: right after `npm publish`, it pins the tarball npm
-just stored and commits the change to `main`, so the catalogue never advertises
-a hash that no artifact has.
+workflow closes that gap: right after `npm publish`, its pin step asks npm for
+the tarball it just stored and commits the new hash to `main`. That step races
+npm's read-side propagation, though — in the first minutes after a publish the
+version document still answers 404, the step records nothing, and the catalogue
+is left pairing the new version with the previous version's hash (which the host
+refuses). When that happens, wait for the version to read back, run
+`bun run registry:pin <id>` yourself, and land the pin by pull request.
 
 What the pin buys: a host that downloads bytes which are not the ones the
 catalogue named refuses to install them, which covers a tampered artifact in
@@ -419,7 +452,7 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
 4. Push the path tag `plugin-<id>/v<version>`, for example:
 
    ```bash
-   git tag plugin-notifier-dingtalk/v1.1.0 && git push origin plugin-notifier-dingtalk/v1.1.0
+   git tag plugin-<id>/v<version> && git push origin plugin-<id>/v<version>
    ```
 
    The `Publish plugin` workflow builds that one package, validates the artifact,
@@ -428,38 +461,41 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
    tests, audits the tarball against the files the host accepts, and publishes it
    to npm.
 
-   That last step needs no stored credential. The job holds `id-token: write`, so
-   npm authenticates the workflow itself through [trusted
-   publishing](https://docs.npmjs.com/trusted-publishers/), which is configured
-   once per package:
+### Trusted publishing
+
+That last step needs no stored credential. The job holds `id-token: write`, so
+npm authenticates the workflow itself through [trusted
+publishing](https://docs.npmjs.com/trusted-publishers/), which is configured
+once per package:
+
+```bash
+npm trust github @bangzi-dev/plugin-<id> \
+  --repository bangzi-dev/plugins --file publish.yml --allow-publish
+```
+
+A fresh configuration expires unless a publish succeeds from it within two
+days, and a created one cannot be edited — revoke and recreate. `NPM_TOKEN` is
+only a fallback, and the job runs on Node 24 because npm 11.5.1 is the first
+release that speaks OIDC while Node 22 still bundles npm 10.
+
+### First publish of a brand-new package
+
+Trusted publishing can only be
+configured for a package npm has seen, so a new package's first version is
+published by hand, by a logged-in owner, before `npm trust` can be set up.
+Its first-publish script, in the [`plugin-local-test` skill](.agents/skills/plugin-local-test/SKILL.md), batches that: `--prepare`
+does everything slow (build, login check, unpublished list) *before* an OTP
+exists, `--publish` spends one OTP on the fast publish loop (already-published
+packages are skipped, so a fresh OTP resumes after an `EOTP` stop), and `--pin`
+writes the published tarballs' sha256 into `registry.json`. Publish and trust
+commands must use `--registry=https://registry.npmjs.org` — a mirror-configured
+`.npmrc` cannot reach the trust endpoints. Within two days of configuring trust,
+cut the next patch version through the workflow so the configuration validates.
+
+5. Confirm the version is on npm before believing the release is missing:
 
    ```bash
-   npm trust github @bangzi-dev/plugin-<id> \
-     --repository bangzi-dev/plugins --file publish.yml --allow-publish
-   ```
-
-   A fresh configuration expires unless a publish succeeds from it within two
-   days, and a created one cannot be edited — revoke and recreate. `NPM_TOKEN` is
-   only a fallback, and the job runs on Node 24 because npm 11.5.1 is the first
-   release that speaks OIDC while Node 22 still bundles npm 10.
-
-   **First publish of a brand-new package.** Trusted publishing can only be
-   configured for a package npm has seen, so a new package's first version is
-   published by hand, by a logged-in owner, before `npm trust` can be set up.
-   The [`plugin-local-test`](.agents/skills/plugin-local-test/scripts/first-publish.js)
-   skill's first-publish script batches that: `--prepare`
-   does everything slow (build, login check, unpublished list) *before* an OTP
-   exists, `--publish` spends one OTP on the fast publish loop (already-published
-   packages are skipped, so a fresh OTP resumes after an `EOTP` stop), and `--pin`
-   writes the published tarballs' sha256 into `registry.json`. Publish and trust
-   commands must use `--registry=https://registry.npmjs.org` — a mirror-configured
-   `.npmrc` cannot reach the trust endpoints. Within two days of configuring trust,
-   cut the next patch version through the workflow so the configuration validates.
-
-4. Confirm the version is on npm before believing the release is missing:
-
-   ```bash
-   curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-notifier-bark/1.1.0 | jq .version
+   curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-<id>/<version> | jq .version
    ```
 
    Read the version document rather than the package's `latest`, and expect both
