@@ -18,59 +18,63 @@
     },
     "packages/bark": {
       "name": "@bangzi-dev/plugin-bark",
-      "version": "1.0.1",
+      "version": "1.1.0",
     },
     "packages/check-mongodb": {
       "name": "@bangzi-dev/plugin-check-mongodb",
-      "version": "1.1.3",
+      "version": "1.2.0",
     },
     "packages/check-mysql": {
       "name": "@bangzi-dev/plugin-check-mysql",
-      "version": "1.2.1",
+      "version": "1.3.0",
     },
     "packages/check-postgres": {
       "name": "@bangzi-dev/plugin-check-postgres",
-      "version": "1.2.1",
+      "version": "1.3.0",
     },
     "packages/check-redis": {
       "name": "@bangzi-dev/plugin-check-redis",
-      "version": "1.2.1",
+      "version": "1.3.0",
     },
     "packages/dingtalk": {
       "name": "@bangzi-dev/plugin-dingtalk",
-      "version": "1.0.1",
+      "version": "1.1.0",
     },
     "packages/feishu": {
       "name": "@bangzi-dev/plugin-feishu",
-      "version": "1.0.1",
+      "version": "1.1.0",
     },
     "packages/resend": {
       "name": "@bangzi-dev/plugin-resend",
-      "version": "1.0.0",
+      "version": "1.1.0",
     },
     "packages/serverchan": {
       "name": "@bangzi-dev/plugin-serverchan",
-      "version": "1.0.1",
+      "version": "1.1.0",
+    },
+    "packages/smtp-notifier": {
+      "name": "@bangzi-dev/plugin-smtp-notifier",
+      "version": "1.0.0",
     },
     "packages/telegram": {
       "name": "@bangzi-dev/plugin-telegram",
-      "version": "1.0.1",
+      "version": "1.1.0",
     },
     "packages/theme-aurora": {
       "name": "@bangzi-dev/plugin-theme-aurora",
-      "version": "1.0.0",
+      "version": "1.1.0",
     },
     "packages/theme-paper": {
       "name": "@bangzi-dev/plugin-theme-paper",
-      "version": "1.0.0",
+      "version": "1.1.0",
     },
     "packages/theme-terminal": {
       "name": "@bangzi-dev/plugin-theme-terminal",
-      "version": "1.0.0",
+      "version": "1.1.1",
     },
     "packages/wecom": {
       "name": "@bangzi-dev/plugin-wecom",
-      "version": "1.0.1",
+      "version": "1.1.0",
     },
     "runtime": {
       "name": "@bangzi-dev/plugin-runtime",
@@ -99,6 +103,8 @@
     "@bangzi-dev/plugin-runtime": ["@bangzi-dev/plugin-runtime@workspace:runtime"],
 
     "@bangzi-dev/plugin-serverchan": ["@bangzi-dev/plugin-serverchan@workspace:packages/serverchan"],
+
+    "@bangzi-dev/plugin-smtp-notifier": ["@bangzi-dev/plugin-smtp-notifier@workspace:packages/smtp-notifier"],
 
     "@bangzi-dev/plugin-telegram": ["@bangzi-dev/plugin-telegram@workspace:packages/telegram"],
 
