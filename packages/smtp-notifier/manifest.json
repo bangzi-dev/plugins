@@ -30,12 +30,12 @@
     "type": "object",
     "required": ["host", "port", "security", "from", "to"],
     "properties": {
-      "host": { "type": "string", "title": "SMTP server", "description": "Hostname or IP address of your SMTP server" },
-      "port": { "type": "integer", "title": "Port", "minimum": 1, "maximum": 65535 },
+      "host": { "type": "string", "title": "SMTP server", "description": "Hostname or IP address of your SMTP server", "examples": ["smtp.example.com"] },
+      "port": { "type": "integer", "title": "Port", "minimum": 1, "maximum": 65535, "examples": [587] },
       "security": { "type": "string", "title": "TLS mode", "description": "Use none only for a trusted plaintext relay: mail is sent unencrypted and credentials are refused", "enum": ["starttls", "tls", "none"] },
-      "from": { "type": "string", "title": "From address" },
-      "to": { "type": "string", "title": "Recipients", "description": "Comma-separated email addresses" },
-      "username": { "type": "string", "title": "Username" },
+      "from": { "type": "string", "title": "From address", "examples": ["alerts@example.com"] },
+      "to": { "type": "string", "title": "Recipients", "description": "Comma-separated email addresses", "examples": ["ops@example.com"] },
+      "username": { "type": "string", "title": "Username", "examples": ["alerts@example.com"] },
       "password": { "type": "string", "title": "Password", "format": "password" }
     }
   },
