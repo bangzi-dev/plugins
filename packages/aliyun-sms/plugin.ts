@@ -27,29 +27,43 @@ interface AliyunSmsResponse {
 }
 
 function readConfig(config: Record<string, unknown>): AliyunSmsConfig {
-  if (!config || typeof config.accessKeyId !== 'string' || !config.accessKeyId) {
+  if (!config || typeof config.accessKeyId !== 'string' || !config.accessKeyId.trim()) {
     throw new Error('aliyun-sms: accessKeyId is required');
   }
   if (typeof config.accessKeySecret !== 'string' || !config.accessKeySecret) {
     throw new Error('aliyun-sms: accessKeySecret is required');
   }
-  if (typeof config.signName !== 'string' || !config.signName) {
+  if (typeof config.signName !== 'string' || !config.signName.trim()) {
     throw new Error('aliyun-sms: signName is required');
   }
-  if (typeof config.templateCode !== 'string' || !config.templateCode) {
+  if (typeof config.templateCode !== 'string' || !config.templateCode.trim()) {
     throw new Error('aliyun-sms: templateCode is required');
   }
-  const phoneNumbers = typeof config.phoneNumbers === 'string'
-    ? config.phoneNumbers.split(',').map((p) => p.trim()).filter((p) => p !== '')
-    : [];
+  // The console shows sign names wrapped in 【】, but the API wants the bare
+  // name; strip one surrounding pair (or ASCII [...]) so copy-pasting the
+  // bracketed form does not fail with isv.SMS_SIGNATURE_ILLEGAL.
+  let signName = config.signName.trim();
+  if (
+    (signName.startsWith('【') && signName.endsWith('】')) ||
+    (signName.startsWith('[') && signName.endsWith(']'))
+  ) {
+    signName = signName.slice(1, -1).trim();
+  }
+  if (!signName) throw new Error('aliyun-sms: signName is required');
+  const phoneNumbers = (typeof config.phoneNumbers === 'string' ? config.phoneNumbers.split(',') : [])
+    .map((p) => p.replace(/[\s-]/g, ''))
+    .filter((p) => p !== '');
   if (phoneNumbers.length === 0) throw new Error('aliyun-sms: at least one phone number is required');
+  for (const phone of phoneNumbers) {
+    if (!/^\+?\d+$/.test(phone)) throw new Error('aliyun-sms: phone number "' + phone + '" is not a phone number');
+  }
   const region = typeof config.region === 'string' && config.region ? config.region : 'cn-hangzhou';
   if (!/^[a-z0-9-]+$/.test(region)) throw new Error('aliyun-sms: region "' + region + '" is not a region id');
   return {
-    accessKeyId: config.accessKeyId,
+    accessKeyId: config.accessKeyId.trim(),
     accessKeySecret: config.accessKeySecret,
-    signName: config.signName,
-    templateCode: config.templateCode,
+    signName: signName,
+    templateCode: config.templateCode.trim(),
     phoneNumbers: phoneNumbers,
     region: region,
   };
@@ -169,7 +183,10 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: AliyunSmsConfig): { ok: boolean } {

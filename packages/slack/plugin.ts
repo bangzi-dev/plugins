@@ -46,14 +46,16 @@ function buildTitle(event: BangziEvent): string {
   return '🟢 RECOVERED: ' + monitor.name + ' is back up';
 }
 
-function buildText(event: BangziEvent): string {
+// The detail lines only, without the title: the header block shows the
+// title, so repeating it in the section would print it twice.
+function buildDetails(event: BangziEvent): string {
   const monitor: BangziMonitor = event.monitor || {};
   const check: BangziCheck = event.check || {};
   if (event.type === 'test') {
-    return 'Bangzi test notification: the Slack channel is working.';
+    return 'The Slack channel is working.';
   }
 
-  const lines = [buildTitle(event)];
+  const lines: string[] = [];
   if (monitor.url) lines.push('URL: ' + monitor.url);
   if (check.statusCode) lines.push('Status code: ' + check.statusCode);
   if (check.latencyMs !== null && check.latencyMs !== undefined) lines.push('Latency: ' + check.latencyMs + 'ms');
@@ -65,10 +67,29 @@ function buildText(event: BangziEvent): string {
   return lines.join('\n');
 }
 
-function headerText(title: string): string {
-  // Slack caps header blocks at 150 characters; truncate on a character
-  // boundary a reader can still make sense of.
-  return title.length > HEADER_LIMIT ? title.slice(0, HEADER_LIMIT - 1) + '…' : title;
+function buildText(event: BangziEvent): string {
+  const details = buildDetails(event);
+  return details ? buildTitle(event) + '\n' + details : buildTitle(event);
+}
+
+// Truncate to a character limit without splitting a surrogate pair
+// at the cut.
+function truncate(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) || 0;
+    const size = cp > 0xffff ? 2 : 1;
+    if (end + size > limit - 1) break;
+    end += size;
+  }
+  return text.slice(0, end) + '…';
+}
+
+function escapeMrkdwn(text: string): string {
+  // Monitor names, URLs and errors are operator data, not Slack markup:
+  // escape the three characters mrkdwn treats specially.
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 // A failed host call arrives as a GoError: its stack is the worker's internals, and its
@@ -78,18 +99,22 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: SlackConfig): { ok: boolean } {
   const text = buildText(event);
   // Slack caps a section block's text at 3000 characters; the plain-text
-  // fallback above the blocks carries the untruncated rendering.
-  const sectionText = text.length > 3000 ? text.slice(0, 2999) + '…' : text;
+  // fallback carries the full rendering. Escape before truncating so the
+  // limit applies to the bytes Slack actually receives.
+  const sectionText = truncate(escapeMrkdwn(buildDetails(event)), 3000);
   const body: SlackBody = {
     text: text,
     blocks: [
-      { type: 'header', text: { type: 'plain_text', text: headerText(buildTitle(event)) } },
+      { type: 'header', text: { type: 'plain_text', text: truncate(buildTitle(event), HEADER_LIMIT) } },
       { type: 'section', text: { type: 'mrkdwn', text: sectionText } },
     ],
   };
@@ -109,7 +134,7 @@ function send(event: BangziEvent, config: SlackConfig): { ok: boolean } {
   }
 
   if (response.status < 200 || response.status > 299 || response.body.trim() !== 'ok') {
-    throw new Error('slack: ' + response.body.trim() + ' (HTTP ' + response.status + ')');
+    throw new Error('slack: ' + (response.body.trim() || 'unknown error') + ' (HTTP ' + response.status + ')');
   }
   return { ok: true };
 }

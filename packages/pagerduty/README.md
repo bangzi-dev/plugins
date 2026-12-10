@@ -24,8 +24,11 @@ the same incident.
 - Trigger and resolve share a deterministic `dedup_key` derived from the
   monitor, so one outage is one incident: repeated down alerts update it
   instead of opening new ones, and recovery closes it.
-- The **Send test** button posts a `change` event, which PagerDuty records
-  on the service without paging anyone.
+- The **Send test** button posts a `change` event to the separate change
+  endpoint (`/v2/change/enqueue`), which PagerDuty records on the service
+  without paging anyone. Change events cannot be sent through ruleset
+  integration keys (keys beginning with `R`) — if the test button is
+  rejected with one of those, use a plain Events API v2 integration key.
 - Alert details (URL, status code, latency, error, probe) ride along in
   `custom_details` on the incident.
 

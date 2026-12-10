@@ -64,6 +64,21 @@ function formField(value: string): string {
   return host.crypto.urlEncode(value);
 }
 
+// Pushover rejects titles over 250 characters and messages over 1024
+// instead of truncating them; truncation never splits a surrogate pair
+// at the cut.
+function truncate(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) || 0;
+    const size = cp > 0xffff ? 2 : 1;
+    if (end + size > limit - 1) break;
+    end += size;
+  }
+  return text.slice(0, end) + '…';
+}
+
 // A failed host call arrives as a GoError with the worker's own frames.
 // Both credentials ride in the form body, not the URL, so the endpoint is
 // safe to name; keep only the reason after Go's `Post "..."` wrapper.
@@ -71,15 +86,18 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: PushoverConfig): { ok: boolean } {
   const fields: Array<[string, string]> = [
     ['token', config.apiToken],
     ['user', config.userKey],
-    ['title', buildTitle(event)],
-    ['message', buildMessage(event)],
+    ['title', truncate(buildTitle(event), 250)],
+    ['message', truncate(buildMessage(event), 1024)],
     ['priority', event.type === 'down' ? '1' : '0'],
   ];
   if (config.device) fields.push(['device', config.device]);

@@ -19,7 +19,7 @@ Sends Bangzi up/down notifications as SMS through
 |---|---|---|
 | AccessKey ID | yes | From the Alibaba Cloud console |
 | AccessKey Secret | yes | Paired secret, used only to sign requests |
-| Sign name | yes | The approved sign, without book-title marks |
+| Sign name | yes | The approved sign; paste it with or without the surrounding `【】` — the plugin strips one pair if present |
 | Template code | yes | Must contain `${name}`, `${status}` and `${url}` |
 | Phone numbers | yes | Comma-separated mobile numbers |
 | Region ID | no | Defaults to `cn-hangzhou` |

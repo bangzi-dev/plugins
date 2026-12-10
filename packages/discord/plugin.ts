@@ -29,6 +29,28 @@ interface DiscordBody {
 interface DiscordError {
   message?: string;
   code?: number;
+  // Discord's field-level validation errors, nested under `_errors` lists.
+  errors?: unknown;
+}
+
+// The first nested error message in Discord's `errors` tree, e.g. the one
+// naming the field a 400 was actually about; undefined when there is none.
+function firstErrorMessage(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const list = record._errors;
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).message === 'string') {
+        return (item as Record<string, unknown>).message as string;
+      }
+    }
+  }
+  for (const key of Object.keys(record)) {
+    const found = firstErrorMessage(record[key]);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function readConfig(config: Record<string, unknown>): DiscordConfig {
@@ -37,9 +59,16 @@ function readConfig(config: Record<string, unknown>): DiscordConfig {
   if (!config || typeof config.webhookUrl !== 'string' || !config.webhookUrl) {
     throw new Error('discord: webhookUrl is required');
   }
+  const username = typeof config.username === 'string' ? config.username : '';
+  // Discord rejects webhook usernames over 80 characters or containing
+  // "discord"/"clyde" — fail here with our own sentence instead of a 400.
+  if (username.length > 80) throw new Error('discord: username must be 80 characters or fewer');
+  if (/discord|clyde/i.test(username)) {
+    throw new Error('discord: username must not contain "discord" or "clyde"');
+  }
   return {
     webhookUrl: config.webhookUrl,
-    username: typeof config.username === 'string' ? config.username : '',
+    username: username,
     avatarUrl: typeof config.avatarUrl === 'string' ? config.avatarUrl : '',
   };
 }
@@ -74,8 +103,17 @@ function buildText(event: BangziEvent): string {
 
 // Discord caps embed titles at 256 characters and descriptions at 4096;
 // a long monitor name or error must truncate rather than fail the delivery.
+// Truncation counts UTF-16 units but never splits a surrogate pair.
 function truncate(text: string, limit: number): string {
-  return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+  if (text.length <= limit) return text;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) || 0;
+    const size = cp > 0xffff ? 2 : 1;
+    if (end + size > limit - 1) break;
+    end += size;
+  }
+  return text.slice(0, end) + '…';
 }
 
 function buildEmbed(event: BangziEvent): DiscordEmbed {
@@ -106,7 +144,10 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: DiscordConfig): { ok: boolean } {
@@ -129,10 +170,12 @@ function send(event: BangziEvent, config: DiscordConfig): { ok: boolean } {
   if (response.status >= 200 && response.status < 300) {
     return { ok: true };
   }
-  let detail = response.body;
+  let detail = response.body.trim() || 'unknown error';
   try {
     const result = JSON.parse(response.body) as DiscordError;
     detail = result.message || detail;
+    const field = firstErrorMessage(result.errors);
+    if (field) detail += ': ' + field;
     if (result.code !== undefined) detail += ' (code ' + result.code + ')';
   } catch (err) {
     // A non-JSON error body is reported as-is below.

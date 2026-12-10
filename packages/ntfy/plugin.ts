@@ -31,11 +31,17 @@ interface NtfyResponse {
 }
 
 function readConfig(config: Record<string, unknown>): NtfyConfig {
-  if (!config || typeof config.topic !== 'string' || !config.topic) {
+  if (!config || typeof config.topic !== 'string' || !config.topic.trim()) {
     throw new Error('ntfy: topic is required');
   }
+  const topic = config.topic.trim();
+  // ntfy topics are 1-64 characters of letters, digits, '-' and '_';
+  // reject anything else here rather than as a server round-trip.
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) {
+    throw new Error('ntfy: topic must be 1-64 letters, digits, "-" or "_"');
+  }
   return {
-    topic: config.topic,
+    topic: topic,
     accessToken: typeof config.accessToken === 'string' ? config.accessToken : '',
   };
 }
@@ -66,14 +72,29 @@ function buildMessage(event: BangziEvent): string {
   return lines.join('\n');
 }
 
+// ntfy limits titles to 1024 bytes and messages to 4096 bytes. Truncating
+// to 256 / 1024 UTF-16 units stays inside both for any script and never
+// splits a surrogate pair at the cut.
+function truncate(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) || 0;
+    const size = cp > 0xffff ? 2 : 1;
+    if (end + size > limit - 1) break;
+    end += size;
+  }
+  return text.slice(0, end) + '…';
+}
+
 function buildBody(event: BangziEvent, config: NtfyConfig): NtfyBody {
   const monitor: BangziMonitor = event.monitor || {};
   // ntfy priorities run 1 (min) to 5 (max): a down alert heads-up at 5, a
   // recovery or test at the default-ish 3 so it never out-shouts the outage.
   const body: NtfyBody = {
     topic: config.topic,
-    title: buildTitle(event),
-    message: buildMessage(event),
+    title: truncate(buildTitle(event), 256),
+    message: truncate(buildMessage(event), 1024),
     priority: event.type === 'down' ? 5 : 3,
     tags: event.type === 'down' ? ['warning'] : event.type === 'test' ? ['test_tube'] : ['heavy_check_mark'],
   };
@@ -88,7 +109,10 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: NtfyConfig): { ok: boolean } {

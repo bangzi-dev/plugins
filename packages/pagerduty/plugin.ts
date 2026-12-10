@@ -3,10 +3,13 @@
 // A down event opens (or reuses) an incident and the matching recovered
 // event closes it: both carry the same deterministic `dedup_key`, so
 // PagerDuty pairs them into one incident instead of a trigger with no
-// resolve. The test button sends a `change` event, which PagerDuty records
-// without opening an incident anyone has to acknowledge.
+// resolve. Change events live on a separate endpoint and take no
+// `event_action`/`dedup_key`; the test button posts there so it records a
+// change on the service without opening an incident anyone must ack.
 
 const ENDPOINT = 'https://events.pagerduty.com/v2/enqueue';
+const CHANGE_ENDPOINT = 'https://events.pagerduty.com/v2/change/enqueue';
+const SEVERITIES = ['critical', 'error', 'warning', 'info'];
 
 // Mirrors manifest.configSchema, which the host validates before a call reaches here.
 interface PagerDutyConfig {
@@ -16,8 +19,9 @@ interface PagerDutyConfig {
 
 interface PagerDutyBody {
   routing_key: string;
-  event_action: 'trigger' | 'resolve' | 'change';
-  dedup_key: string;
+  // Only the alert endpoint takes these; a change event must not send them.
+  event_action?: 'trigger' | 'resolve';
+  dedup_key?: string;
   payload?: Record<string, unknown>;
 }
 
@@ -31,9 +35,13 @@ function readConfig(config: Record<string, unknown>): PagerDutyConfig {
   if (!config || typeof config.integrationKey !== 'string' || !config.integrationKey) {
     throw new Error('pagerduty: integrationKey is required');
   }
+  const severity = typeof config.severity === 'string' && config.severity ? config.severity : 'critical';
+  if (SEVERITIES.indexOf(severity) < 0) {
+    throw new Error('pagerduty: severity "' + severity + '" is not one of ' + SEVERITIES.join(', '));
+  }
   return {
     integrationKey: config.integrationKey,
-    severity: typeof config.severity === 'string' && config.severity ? config.severity : 'critical',
+    severity: severity,
   };
 }
 
@@ -62,13 +70,25 @@ function customDetails(event: BangziEvent): Record<string, unknown> {
   return details;
 }
 
+// PagerDuty caps `payload.summary` at 1024 characters; truncate on a
+// boundary so a surrogate pair is never split.
+function truncate(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) || 0;
+    const size = cp > 0xffff ? 2 : 1;
+    if (end + size > limit - 1) break;
+    end += size;
+  }
+  return text.slice(0, end) + '…';
+}
+
 function buildBody(event: BangziEvent, config: PagerDutyConfig): PagerDutyBody {
   const monitor: BangziMonitor = event.monitor || {};
   if (event.type === 'test') {
     return {
       routing_key: config.integrationKey,
-      event_action: 'change',
-      dedup_key: 'bangzi:test',
       payload: {
         summary: 'Bangzi test notification: the PagerDuty channel is working.',
         source: 'Bangzi',
@@ -83,7 +103,7 @@ function buildBody(event: BangziEvent, config: PagerDutyConfig): PagerDutyBody {
       event_action: 'trigger',
       dedup_key: dedupKey(event),
       payload: {
-        summary: 'DOWN: ' + (monitor.name || 'monitor') + ' is unreachable',
+        summary: truncate('DOWN: ' + (monitor.name || 'monitor') + ' is unreachable', 1024),
         source: 'Bangzi',
         severity: config.severity,
         timestamp: event.occurredAt,
@@ -107,19 +127,23 @@ function hostErrorReason(cause: unknown): string {
   const failure = (cause || {}) as { message?: unknown };
   const message = String(failure.message || cause).split('\n')[0];
   const at = message.indexOf('": ');
-  return at === -1 ? message : message.slice(at + 3);
+  if (at >= 0) return message.slice(at + 3);
+  // No Go wrapper to strip: scrub any URL rather than echo one back,
+  // since a URL here can carry a credential or a replayable signature.
+  return message.replace(/https?:\/\/\S+/g, '<url>');
 }
 
 function send(event: BangziEvent, config: PagerDutyConfig): { ok: boolean } {
+  const endpoint = event.type === 'test' ? CHANGE_ENDPOINT : ENDPOINT;
   let response: HostHttpResponse;
   try {
-    response = host.http.post(ENDPOINT, {
+    response = host.http.post(endpoint, {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildBody(event, config)),
       timeoutMs: 8000,
     });
   } catch (cause) {
-    throw new Error('pagerduty: could not reach ' + ENDPOINT.split('/')[2] + ': ' + hostErrorReason(cause));
+    throw new Error('pagerduty: could not reach ' + endpoint.split('/')[2] + ': ' + hostErrorReason(cause));
   }
 
   let result: PagerDutyResponse;
