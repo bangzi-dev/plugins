@@ -40,6 +40,14 @@ jobs:
       - name: Verify registry.json against the packages on disk
         run: bun run check:registry
 
+      # The pins in registry.json claim a specific tarball, and the host refuses
+      # an install whose bytes disagree. Only npm knows those bytes, so this
+      # downloads each published tarball and compares. A version npm does not
+      # have yet is skipped, because a release pull request necessarily lands
+      # before the publish that creates it.
+      - name: Verify every integrity pin against the published tarball
+        run: bun run check:integrity
+
       # Every package keeps its own CHANGELOG.md. The structural pass runs on
       # every event; on a pull request the diff gate additionally requires the
       # changelog to move in the same change as the version it documents.

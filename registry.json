@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "updatedAt": "2026-12-08T00:00:00.000Z",
   "plugins": [
     {
@@ -32,6 +32,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:e8707132141016f45264c8d072ed9c99ab801107d22c1f97a0206192b42534bf",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/bark",
       "icon": "packages/bark/icon.png"
     },
@@ -51,6 +52,7 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.1.0",
+      "integrity": "sha256:d3921e443b8ef3aede88d63a726e9286db8a2fdc092078c2ae880b4e4ed1a040",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mongodb",
       "icon": "packages/check-mongodb/icon.svg"
     },
@@ -70,6 +72,7 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:0f87025f361392f790345b7aba7c7277152b64d7b8a61cabf027873891969987",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-mysql",
       "icon": "packages/check-mysql/icon.svg"
     },
@@ -89,6 +92,7 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.1.0",
+      "integrity": "sha256:7530da0fefb62dd898030f0dbc3432fbbbd2b51cb12caee22d1d14b8251f2a52",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-postgres",
       "icon": "packages/check-postgres/icon.svg"
     },
@@ -108,6 +112,7 @@
       "source": "official",
       "kind": "check",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:eb41881ec572893c53965b3e5050f36e21c074a86611bca58571ac986376fc98",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/check-redis",
       "icon": "packages/check-redis/icon.svg"
     },
@@ -145,6 +150,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:ff0a8c7c60bb999b5214f1ad455018235e9c9fd4125437405ee0396068d330ff",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
       "icon": "packages/dingtalk/icon.svg"
     },
@@ -178,6 +184,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:ae3d7ad7f30cb92811bc550a47529f8a093b7c547bb1ef222ef8b4ae5283539a",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu",
       "icon": "packages/feishu/icon.svg"
     },
@@ -219,6 +226,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:300116c50360605001b01860ccb7d4a18da63dde39ea09eda67547347943d615",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend",
       "icon": "packages/resend/icon.svg"
     },
@@ -247,6 +255,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:332e3c6dca98bb1b1c0c4c12f7565c9176383257bdbb0e082bed6461d0de2db7",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/serverchan"
     },
     {
@@ -279,6 +288,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:209d8ea11893806584f9a50953660d9ed2c089773d8617777ca4b5e7a4eff4b7",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
       "icon": "packages/telegram/icon.svg"
     },
@@ -298,6 +308,7 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:918b4783627b33684d6dfa217de4ac5b866d6e2474e8dc5efdfe5984a4d90108",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-aurora",
       "icon": "packages/theme-aurora/icon.svg"
     },
@@ -317,6 +328,7 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:add15d94ef79f339523c50e22ff5d29be3d7043d0b0bc9ae2253d12e7b580ee0",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-paper",
       "icon": "packages/theme-paper/icon.svg"
     },
@@ -336,6 +348,7 @@
       "source": "official",
       "kind": "theme",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:9cd4f9e61abc64d369a701896e5f7e973b3706729606e71ce039919690f452d3",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
       "icon": "packages/theme-terminal/icon.svg"
     },
@@ -369,6 +382,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:b06b555bb420d420ae58a2b72c28aa6c122298daae80cd90c0dc5ee02a8b40d5",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/wecom",
       "icon": "packages/wecom/icon.png"
     }

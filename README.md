@@ -9,7 +9,8 @@ channel nobody shipped, and
 
 - `registry.json` — the catalogue every installed Bangzi instance reads. **This
   file is on the hot path: keep it sorted by `id` and never rewrite history of
-  unrelated entries.**
+  unrelated entries.** Each entry pins the exact tarball npm published; see
+  [the schema](#registry-schema).
 - `packages/` — one directory per official plugin, published to npm as
   `@bangzi-dev/plugin-<id>`.
 - `devkit/` — host type declarations, a Node-compatible host mock, in-process
@@ -231,6 +232,40 @@ read, write, upgrade and close on the handle it returns — arrives as
 supplies the one it dialed, and a bare one-word host tag (`write: …`) is dropped
 because the sentence already names the operation.
 
+## Registry schema
+
+`registry.json` is versioned, and a host refuses a version it does not
+understand rather than ignoring fields it has never been taught:
+
+| version | what it means |
+|---|---|
+| 1 | the original catalogue; entries carry no pin |
+| 2 | every entry carries `integrity`, and a host that claims 2 refuses an entry without one |
+
+`integrity` is `sha256:<hex>` over the **packed tarball npm serves** — not over
+this checkout. The two differ as soon as the working tree moves ahead of a
+release (the bark icon, for instance, was added after 1.1.0 shipped), so the pin
+is computed from the published artifact:
+
+```bash
+bun run registry:pin bark   # one package, after publishing it
+bun run registry:pin        # every entry that is stale
+bun run check:integrity     # CI: download each published tarball and compare
+```
+
+`check:integrity` skips a version npm does not have yet, because a release pull
+request necessarily lands before the publish that creates it. The publish
+workflow closes that gap: right after `npm publish`, it pins the tarball npm
+just stored and commits the change to `main`, so the catalogue never advertises
+a hash that no artifact has.
+
+What the pin buys: a host that downloads bytes which are not the ones the
+catalogue named refuses to install them, which covers a tampered artifact in
+transit, a stale cache, or a mirror that serves something else. What it cannot
+buy: a compromised `registry.json` can name any package and any hash, so the
+index itself is still the thing to trust. Signing it is the open follow-up on
+the host side.
+
 ## Working on this repository
 
 ```bash
@@ -239,6 +274,8 @@ bun run build           # plugin.ts -> index.js for every code package
 bun run validate        # manifest, files whitelist, zero deps, network coverage
 bun run check:types     # `bun check` over the sandboxed sources, against host.d.ts
 bun run check:registry  # registry.json vs packages on disk
+bun run check:integrity # every integrity pin vs the tarball npm actually stored
+bun run registry:pin    # fill or refresh the integrity pins (after a publish)
 bun run check:changelog # every package's CHANGELOG.md vs the version it ships (--changed <ref> adds the PR gate)
 bun run check:pack      # tarball contents vs what the host accepts, plus devkit and the private members
 bun test                # a package's own tests live in its directory; `bun test <id>` runs one
