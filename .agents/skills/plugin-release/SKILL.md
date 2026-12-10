@@ -202,6 +202,7 @@ when reporting a release as done.
 | a rerun says `cannot publish over` | already live |
 | tags on the remote, runs missing | they went up in one `git push`; delete and re-push each |
 | green run, npm still 404 | read lag — check the publish notice in the log |
+| green run, no `registry: pin …` commit on main | the pin step raced npm's read-side propagation and no-oped (`wait … is not published yet`, then "already pins"); once `npm view` answers, pin manually with `bun run registry:pin <id>` and land it by PR — until then the entry pairs the new version with the *previous* version's hash and installs refuse it |
 | run list shows nothing | you are not in the repository directory |
 
 The repository has no Actions secrets by design, so nothing here is fixed by

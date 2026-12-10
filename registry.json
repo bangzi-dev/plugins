@@ -44,7 +44,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:c5545453c879351fc9c9fe2610496a6322eddab669882480fa4698fa10078413",
+      "integrity": "sha256:3511c29d536546f381cf2cda0867d0c30480cfb7966a3a35971c476f682081e6",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/aliyun-sms",
       "icon": "packages/aliyun-sms/icon.svg"
     },
@@ -230,7 +230,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:e22e662ec787ae6d7d168f8cdecfcc58136f395bb84dc2bdb2e481a5ed921002",
+      "integrity": "sha256:060601a7212a81682fc513349a467f048d53552a65d2639f43727adae2966d35",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
       "icon": "packages/discord/icon.svg"
     },
@@ -294,7 +294,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:083b90f6f50c616f56b926ef2b4c11b923d6796099d2a25514ffd76d918bf32c",
+      "integrity": "sha256:27de04c01c9c534831ab794f808055622af65e69d158971b6cceba7a996f991e",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/ntfy",
       "icon": "packages/ntfy/icon.svg"
     },
@@ -324,7 +324,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:e310ebb5f36a9bcf3b6c26f3d61383204881aa122c2101e8a24057ca7bf0b7a6",
+      "integrity": "sha256:36cf60e04808f90cadf513fa9aa16cb91e347f75951e6aa2568d8d97a7ac7c7b",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pagerduty",
       "icon": "packages/pagerduty/icon.svg"
     },
@@ -358,7 +358,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:005468343e0e3c8a09597b97e6ea8faac497f9b4aca3de6f2bf98f8d51f00aa0",
+      "integrity": "sha256:8e48b0334b50b04d48ea2f56042461d3b2b4cd939149b6b6deb75f61df50354c",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pushover",
       "icon": "packages/pushover/icon.svg"
     },
@@ -458,7 +458,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:02a0ffd4da600b078c9daf6de637b077046e88605730c8f46a8de41232825588",
+      "integrity": "sha256:83affa021eec2ec7e95f0ee363455e8e2e0b9bf82afabef92fa419a4c0375a92",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
       "icon": "packages/slack/icon.svg"
     },
@@ -504,7 +504,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.3.0",
-      "integrity": "sha256:648f6ff693e387b4d0a5c66aae674bdea71234ac81ce1c4eacdf2f6761abae14",
+      "integrity": "sha256:316407dc4468e9c5eb4ca25e22208511d6e8684eee1130d90e4e56e0ffea9b1e",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/smtp-notifier"
     },
     {
