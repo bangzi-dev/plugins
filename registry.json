@@ -293,6 +293,36 @@
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/serverchan"
     },
     {
+      "id": "slack",
+      "name": "Slack Webhook",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
+      "i18n": {
+        "zh": {
+          "name": "Slack Webhook 机器人",
+          "description": "通过 Slack 传入 Webhook 把可用性告警以 Block Kit 格式推送到 Slack 频道",
+          "config": {
+            "webhookUrl": {
+              "title": "Webhook 地址",
+              "description": "Slack 应用中复制的传入 Webhook 地址，例如 https://hooks.slack.com/services/Txxxx/Bxxxx/xxxx"
+            },
+            "channel": {
+              "title": "频道",
+              "description": "可选；仅旧版传入 Webhook 支持频道覆盖，新版应用 Webhook 会忽略此项"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-slack",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:148ded06d754e21c480cdd09dd4fa23197589b6de1e1c64dc35ebb40b87ebfa7",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
+      "icon": "packages/slack/icon.svg"
+    },
+    {
       "id": "smtp-notifier",
       "name": "SMTP Email",
       "version": "1.0.0",

@@ -31,6 +31,7 @@ channel nobody shipped, and
 | [wecom](packages/wecom) | notifier | WeCom group robot, markdown or text |
 | [serverchan](packages/serverchan) | notifier | ServerChan push to WeChat |
 | [discord](packages/discord) | notifier | Discord incoming webhook, coloured embed |
+| [slack](packages/slack) | notifier | Slack incoming webhook, Block Kit blocks |
 | [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |

@@ -326,3 +326,49 @@ describe('discord', () => {
     expect(JSON.parse(request(host).body).embeds[0].title).toContain('test notification');
   });
 });
+
+describe('slack', () => {
+  const HOOK = 'https://hooks.slack.com/services/T000/B000/xxxxSECRET';
+
+  test('posts blocks with a text fallback to the webhook URL', () => {
+    const { host, plugin } = setup('slack', ok('ok'));
+    const result = plugin.notify(EVENT, { webhookUrl: HOOK });
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.url).toBe(HOOK);
+    const body = JSON.parse(req.body);
+    expect(body.text).toContain('DOWN: API is unreachable');
+    expect(body.text).toContain('bad gateway');
+    expect(body.blocks[0].type).toBe('header');
+    expect(body.blocks[0].text.text).toContain('DOWN: API');
+    expect(body.blocks[1].text.type).toBe('mrkdwn');
+    expect(body.channel).toBeUndefined();
+  });
+
+  test('a configured channel rides along for legacy webhooks', () => {
+    const { host, plugin } = setup('slack', ok('ok'));
+    plugin.notify(EVENT, { webhookUrl: HOOK, channel: '#ops' });
+    expect(JSON.parse(request(host).body).channel).toBe('#ops');
+  });
+
+  test('a 200 whose body is not ok is a failure', () => {
+    const { plugin } = setup('slack', ok('channel_not_found'));
+    expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/channel_not_found \(HTTP 200\)/);
+  });
+
+  test('a non-slack URL is refused before any call', () => {
+    const { host, plugin } = setup('slack', ok('ok'));
+    expect(() => plugin.notify(EVENT, { webhookUrl: 'https://example.com/services/a/b' })).toThrow(
+      /not a Slack incoming webhook URL/
+    );
+    expect(host.mock.requests.length).toBe(0);
+  });
+
+  test('test() sends a test message', () => {
+    const { host, plugin } = setup('slack', ok('ok'));
+    const result = plugin.test({ webhookUrl: HOOK });
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(request(host).body).text).toContain('test notification');
+  });
+});

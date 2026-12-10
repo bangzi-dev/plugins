@@ -1,0 +1,31 @@
+{
+  "name": "@bangzi-dev/plugin-slack",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin for Slack incoming webhooks",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/slack"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "slack",
+    "webhook"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md",
+    "icon.svg"
+  ]
+}
