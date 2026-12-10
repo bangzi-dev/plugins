@@ -1,7 +1,7 @@
 {
   "id": "notifier-ntfy",
   "name": "ntfy",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",

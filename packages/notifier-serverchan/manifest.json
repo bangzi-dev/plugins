@@ -1,7 +1,7 @@
 {
   "id": "notifier-serverchan",
   "name": "ServerChan",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts through ServerChan to WeChat, WeCom and other bound channels",

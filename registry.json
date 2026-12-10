@@ -85,7 +85,7 @@
     {
       "id": "notifier-aliyun-sms",
       "name": "Aliyun SMS",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
       "i18n": {
         "zh": {
@@ -131,7 +131,7 @@
     {
       "id": "notifier-bark",
       "name": "Bark Push",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
       "i18n": {
         "zh": {
@@ -165,7 +165,7 @@
     {
       "id": "notifier-dingtalk",
       "name": "DingTalk Group Robot",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
       "i18n": {
         "zh": {
@@ -203,7 +203,7 @@
     {
       "id": "notifier-discord",
       "name": "Discord Webhook",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
       "i18n": {
         "zh": {
@@ -237,7 +237,7 @@
     {
       "id": "notifier-feishu",
       "name": "Feishu Custom Bot",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts to a Feishu custom bot, with optional signature verification",
       "i18n": {
         "zh": {
@@ -271,7 +271,7 @@
     {
       "id": "notifier-ntfy",
       "name": "ntfy",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",
       "i18n": {
         "zh": {
@@ -301,7 +301,7 @@
     {
       "id": "notifier-pagerduty",
       "name": "PagerDuty",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
       "i18n": {
         "zh": {
@@ -331,7 +331,7 @@
     {
       "id": "notifier-pushover",
       "name": "Pushover",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
       "i18n": {
         "zh": {
@@ -365,7 +365,7 @@
     {
       "id": "notifier-resend",
       "name": "Resend",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Send uptime alerts by email through the Resend API instead of raw SMTP",
       "i18n": {
         "zh": {
@@ -407,7 +407,7 @@
     {
       "id": "notifier-serverchan",
       "name": "ServerChan",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts through ServerChan to WeChat, WeCom and other bound channels",
       "i18n": {
         "zh": {
@@ -435,7 +435,7 @@
     {
       "id": "notifier-slack",
       "name": "Slack Webhook",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
       "i18n": {
         "zh": {
@@ -465,7 +465,7 @@
     {
       "id": "notifier-smtp",
       "name": "SMTP Email",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Send Bangzi notifications through an operator-configured SMTP server",
       "i18n": {
         "zh": {
@@ -510,7 +510,7 @@
     {
       "id": "notifier-telegram",
       "name": "Telegram Bot",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts to a Telegram chat through the Bot API",
       "i18n": {
         "zh": {
@@ -544,7 +544,7 @@
     {
       "id": "notifier-wecom",
       "name": "WeCom Group Robot",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Push uptime alerts to a WeCom (WeChat Work) group robot as markdown, with optional mobile mentions",
       "i18n": {
         "zh": {

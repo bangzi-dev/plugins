@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-notifier-resend",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Bangzi notifier plugin that sends alert email through the Resend API",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

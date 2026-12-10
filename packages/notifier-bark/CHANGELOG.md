@@ -7,6 +7,8 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-11
+
 ### Added
 
 - A package icon (`icon.png`), the Bark app icon taken from the official app repository under its MIT license. An installed console shows it once the host unpacks a root `icon.*`.

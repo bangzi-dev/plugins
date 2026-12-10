@@ -1,7 +1,7 @@
 {
   "id": "notifier-aliyun-sms",
   "name": "Aliyun SMS",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",

@@ -1,7 +1,7 @@
 {
   "id": "notifier-resend",
   "name": "Resend",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Send uptime alerts by email through the Resend API instead of raw SMTP",

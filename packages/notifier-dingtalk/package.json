@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-notifier-dingtalk",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Bangzi notifier plugin for DingTalk group robots (signing and custom-keyword security modes)",
   "license": "Apache-2.0",
   "author": "bangzi-dev",
