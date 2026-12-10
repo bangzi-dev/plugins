@@ -24,12 +24,19 @@ channel nobody shipped, and
 | id | kind | what it does |
 |---|---|---|
 | [bark](packages/bark) | notifier | Bark iOS push, the official server or a self-hosted one |
+| [aliyun-sms](packages/aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
 | [telegram](packages/telegram) | notifier | Telegram Bot API `sendMessage` |
 | [resend](packages/resend) | notifier | Email through the Resend API |
+| [smtp-notifier](packages/smtp-notifier) | notifier | Email through an operator-configured SMTP server |
 | [dingtalk](packages/dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
 | [feishu](packages/feishu) | notifier | Feishu custom bot with body signature |
 | [wecom](packages/wecom) | notifier | WeCom group robot, markdown or text |
 | [serverchan](packages/serverchan) | notifier | ServerChan push to WeChat |
+| [discord](packages/discord) | notifier | Discord incoming webhook, coloured embed |
+| [slack](packages/slack) | notifier | Slack incoming webhook, Block Kit blocks |
+| [pagerduty](packages/pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
+| [ntfy](packages/ntfy) | notifier | ntfy.sh topic publishing via the JSON API |
+| [pushover](packages/pushover) | notifier | Pushover app push, down alerts at high priority |
 | [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |

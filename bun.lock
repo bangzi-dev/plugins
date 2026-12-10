@@ -16,6 +16,10 @@
         "bangzi-plugin-validate": "validate.js",
       },
     },
+    "packages/aliyun-sms": {
+      "name": "@bangzi-dev/plugin-aliyun-sms",
+      "version": "1.0.0",
+    },
     "packages/bark": {
       "name": "@bangzi-dev/plugin-bark",
       "version": "1.1.0",
@@ -40,9 +44,25 @@
       "name": "@bangzi-dev/plugin-dingtalk",
       "version": "1.1.0",
     },
+    "packages/discord": {
+      "name": "@bangzi-dev/plugin-discord",
+      "version": "1.0.0",
+    },
     "packages/feishu": {
       "name": "@bangzi-dev/plugin-feishu",
       "version": "1.1.0",
+    },
+    "packages/ntfy": {
+      "name": "@bangzi-dev/plugin-ntfy",
+      "version": "1.0.0",
+    },
+    "packages/pagerduty": {
+      "name": "@bangzi-dev/plugin-pagerduty",
+      "version": "1.0.0",
+    },
+    "packages/pushover": {
+      "name": "@bangzi-dev/plugin-pushover",
+      "version": "1.0.0",
     },
     "packages/resend": {
       "name": "@bangzi-dev/plugin-resend",
@@ -51,6 +71,10 @@
     "packages/serverchan": {
       "name": "@bangzi-dev/plugin-serverchan",
       "version": "1.1.0",
+    },
+    "packages/slack": {
+      "name": "@bangzi-dev/plugin-slack",
+      "version": "1.0.0",
     },
     "packages/smtp-notifier": {
       "name": "@bangzi-dev/plugin-smtp-notifier",
@@ -84,6 +108,8 @@
   "packages": {
     "@bangzi-dev/devkit": ["@bangzi-dev/devkit@workspace:devkit"],
 
+    "@bangzi-dev/plugin-aliyun-sms": ["@bangzi-dev/plugin-aliyun-sms@workspace:packages/aliyun-sms"],
+
     "@bangzi-dev/plugin-bark": ["@bangzi-dev/plugin-bark@workspace:packages/bark"],
 
     "@bangzi-dev/plugin-check-mongodb": ["@bangzi-dev/plugin-check-mongodb@workspace:packages/check-mongodb"],
@@ -96,13 +122,23 @@
 
     "@bangzi-dev/plugin-dingtalk": ["@bangzi-dev/plugin-dingtalk@workspace:packages/dingtalk"],
 
+    "@bangzi-dev/plugin-discord": ["@bangzi-dev/plugin-discord@workspace:packages/discord"],
+
     "@bangzi-dev/plugin-feishu": ["@bangzi-dev/plugin-feishu@workspace:packages/feishu"],
+
+    "@bangzi-dev/plugin-ntfy": ["@bangzi-dev/plugin-ntfy@workspace:packages/ntfy"],
+
+    "@bangzi-dev/plugin-pagerduty": ["@bangzi-dev/plugin-pagerduty@workspace:packages/pagerduty"],
+
+    "@bangzi-dev/plugin-pushover": ["@bangzi-dev/plugin-pushover@workspace:packages/pushover"],
 
     "@bangzi-dev/plugin-resend": ["@bangzi-dev/plugin-resend@workspace:packages/resend"],
 
     "@bangzi-dev/plugin-runtime": ["@bangzi-dev/plugin-runtime@workspace:runtime"],
 
     "@bangzi-dev/plugin-serverchan": ["@bangzi-dev/plugin-serverchan@workspace:packages/serverchan"],
+
+    "@bangzi-dev/plugin-slack": ["@bangzi-dev/plugin-slack@workspace:packages/slack"],
 
     "@bangzi-dev/plugin-smtp-notifier": ["@bangzi-dev/plugin-smtp-notifier@workspace:packages/smtp-notifier"],
 

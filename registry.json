@@ -1,7 +1,53 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-10T00:00:00.000Z",
   "plugins": [
+    {
+      "id": "aliyun-sms",
+      "name": "Aliyun SMS",
+      "version": "1.0.0",
+      "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
+      "i18n": {
+        "zh": {
+          "name": "阿里云短信",
+          "description": "通过阿里云短信（SendSms）以 HMAC-SHA1 签名把可用性告警发送为短信",
+          "config": {
+            "accessKeyId": {
+              "title": "访问密钥 ID",
+              "description": "阿里云访问密钥的 AccessKey ID"
+            },
+            "accessKeySecret": {
+              "title": "访问密钥 Secret",
+              "description": "与 AccessKey ID 配对的访问密钥，用于请求签名"
+            },
+            "signName": {
+              "title": "短信签名",
+              "description": "在阿里云短信控制台审核通过的签名名称，如“Bangzi监控”"
+            },
+            "templateCode": {
+              "title": "模板 CODE",
+              "description": "包含 ${name}、${status}、${url} 变量的模板 CODE，例如 SMS_123456789"
+            },
+            "phoneNumbers": {
+              "title": "接收手机号",
+              "description": "以逗号分隔的接收手机号"
+            },
+            "region": {
+              "title": "区域 ID",
+              "description": "阿里云区域 ID，默认 cn-hangzhou"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-aliyun-sms",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:c5545453c879351fc9c9fe2610496a6322eddab669882480fa4698fa10078413",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/aliyun-sms",
+      "icon": "packages/aliyun-sms/icon.svg"
+    },
     {
       "id": "bark",
       "name": "Bark Push",
@@ -155,6 +201,40 @@
       "icon": "packages/dingtalk/icon.svg"
     },
     {
+      "id": "discord",
+      "name": "Discord Webhook",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
+      "i18n": {
+        "zh": {
+          "name": "Discord Webhook 机器人",
+          "description": "通过 Discord 传入 Webhook 把可用性告警以彩色嵌入消息推送到 Discord 频道",
+          "config": {
+            "webhookUrl": {
+              "title": "Webhook 地址",
+              "description": "Discord 频道集成中复制的 Webhook 地址，例如 https://discord.com/api/webhooks/123/xxxxxx"
+            },
+            "username": {
+              "title": "显示用户名",
+              "description": "可选；覆盖 Webhook 默认的机器人名称"
+            },
+            "avatarUrl": {
+              "title": "头像地址",
+              "description": "可选；覆盖 Webhook 默认的头像图片地址"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-discord",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:e22e662ec787ae6d7d168f8cdecfcc58136f395bb84dc2bdb2e481a5ed921002",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
+      "icon": "packages/discord/icon.svg"
+    },
+    {
       "id": "feishu",
       "name": "Feishu Custom Bot",
       "version": "1.1.0",
@@ -187,6 +267,100 @@
       "integrity": "sha256:ae3d7ad7f30cb92811bc550a47529f8a093b7c547bb1ef222ef8b4ae5283539a",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu",
       "icon": "packages/feishu/icon.svg"
+    },
+    {
+      "id": "ntfy",
+      "name": "ntfy",
+      "version": "1.0.0",
+      "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",
+      "i18n": {
+        "zh": {
+          "name": "ntfy 推送",
+          "description": "把可用性告警发布到公共 ntfy.sh 推送服务的主题上",
+          "config": {
+            "topic": {
+              "title": "主题",
+              "description": "ntfy 主题名，例如 bangzi-alerts-xxxx；在手机 App 中订阅同一主题即可接收"
+            },
+            "accessToken": {
+              "title": "访问令牌",
+              "description": "可选；ntfy.sh 账号的访问令牌（tk_...），用于受保护主题的鉴权"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-ntfy",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:083b90f6f50c616f56b926ef2b4c11b923d6796099d2a25514ffd76d918bf32c",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/ntfy",
+      "icon": "packages/ntfy/icon.svg"
+    },
+    {
+      "id": "pagerduty",
+      "name": "PagerDuty",
+      "version": "1.0.0",
+      "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
+      "i18n": {
+        "zh": {
+          "name": "PagerDuty 值班通知",
+          "description": "通过 Events API v2 把可用性告警创建和解决为 PagerDuty 事件",
+          "config": {
+            "integrationKey": {
+              "title": "集成密钥",
+              "description": "PagerDuty 服务上 Events API v2 集成的 Integration Key（routing key）"
+            },
+            "severity": {
+              "title": "严重级别",
+              "description": "故障触发事件的严重级别；恢复事件会关闭同一事件"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-pagerduty",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:e310ebb5f36a9bcf3b6c26f3d61383204881aa122c2101e8a24057ca7bf0b7a6",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pagerduty",
+      "icon": "packages/pagerduty/icon.svg"
+    },
+    {
+      "id": "pushover",
+      "name": "Pushover",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
+      "i18n": {
+        "zh": {
+          "name": "Pushover 推送",
+          "description": "把可用性告警推送到 iOS 和 Android 的 Pushover 应用，故障告警为高优先级",
+          "config": {
+            "apiToken": {
+              "title": "应用令牌",
+              "description": "在 pushover.net 为应用创建的 API Token"
+            },
+            "userKey": {
+              "title": "用户密钥",
+              "description": "Pushover 账号页显示的用户密钥（User Key）"
+            },
+            "device": {
+              "title": "设备名",
+              "description": "可选；只推送到该设备，例如 iphone15"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-pushover",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:005468343e0e3c8a09597b97e6ea8faac497f9b4aca3de6f2bf98f8d51f00aa0",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pushover",
+      "icon": "packages/pushover/icon.svg"
     },
     {
       "id": "resend",
@@ -257,6 +431,36 @@
       "hostApiVersion": "^1.0.0",
       "integrity": "sha256:332e3c6dca98bb1b1c0c4c12f7565c9176383257bdbb0e082bed6461d0de2db7",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/serverchan"
+    },
+    {
+      "id": "slack",
+      "name": "Slack Webhook",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
+      "i18n": {
+        "zh": {
+          "name": "Slack Webhook 机器人",
+          "description": "通过 Slack 传入 Webhook 把可用性告警以 Block Kit 格式推送到 Slack 频道",
+          "config": {
+            "webhookUrl": {
+              "title": "Webhook 地址",
+              "description": "Slack 应用中复制的传入 Webhook 地址，例如 https://hooks.slack.com/services/Txxxx/Bxxxx/xxxx"
+            },
+            "channel": {
+              "title": "频道",
+              "description": "可选；仅旧版传入 Webhook 支持频道覆盖，新版应用 Webhook 会忽略此项"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-slack",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:02a0ffd4da600b078c9daf6de637b077046e88605730c8f46a8de41232825588",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
+      "icon": "packages/slack/icon.svg"
     },
     {
       "id": "smtp-notifier",
