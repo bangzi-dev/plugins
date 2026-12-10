@@ -1,5 +1,5 @@
 // SMTP notifier using the operator-authorized TCP endpoint.
-interface Config { host: string; port: number; security: string; from: string; to: string; username?: string; password?: string }
+interface Config { host: string; port: number; security: 'starttls' | 'tls' | 'none'; from: string; to: string; username?: string; password?: string }
 
 function readLine(conn: HostNetConnection): string {
   let line = '';
@@ -13,13 +13,16 @@ function readLine(conn: HostNetConnection): string {
   throw new Error('SMTP response line too long');
 }
 
-function response(conn: HostNetConnection): { code: number; text: string } {
+// response reads one SMTP reply as its code plus the text of each line
+// after the "NNN" prefix, so callers can parse extension lines as lines
+// instead of rescuing them from a joined string.
+function response(conn: HostNetConnection): { code: number; parts: string[] } {
   const first = readLine(conn);
   const prefix = first.slice(0, 3);
   const code = Number(prefix);
   // A bare reply ("250\r\n") is legal SMTP, as is the usual "250 text".
   if (!/^\d{3}(?:[ -]|$)/.test(first)) throw new Error('invalid SMTP response');
-  let text = first.length > 3 ? first.slice(4) : '';
+  const parts = [first.length > 3 ? first.slice(4) : ''];
   let line = first;
   while (line.charAt(3) === '-') {
     line = readLine(conn);
@@ -27,23 +30,25 @@ function response(conn: HostNetConnection): { code: number; text: string } {
     if (!line.startsWith(prefix) || (separator !== '-' && separator !== ' ' && line.length !== 3)) {
       throw new Error('inconsistent SMTP multiline response');
     }
-    text += ' ' + (line.length > 3 ? line.slice(4) : '');
+    parts.push(line.length > 3 ? line.slice(4) : '');
   }
-  return { code, text };
+  return { code, parts };
 }
 
-function expect(conn: HostNetConnection, accepted: number[]): string {
+function expect(conn: HostNetConnection, accepted: number[]): string[] {
   const result = response(conn);
-  if (accepted.indexOf(result.code) < 0) throw new Error('SMTP server returned ' + result.code + ': ' + result.text);
-  return result.text;
+  if (accepted.indexOf(result.code) < 0) throw new Error('SMTP server returned ' + result.code + ': ' + result.parts.join(' '));
+  return result.parts;
 }
 
-function command(conn: HostNetConnection, text: string, accepted: number[]): string {
+function command(conn: HostNetConnection, text: string, accepted: number[]): string[] {
   conn.write(host.crypto.base64encode(text + '\r\n'));
   return expect(conn, accepted);
 }
 
-function tryCommand(conn: HostNetConnection, text: string): { code: number; text: string } {
+// transact sends a command without prescribing its reply code, for the
+// greeting where several codes are handled differently.
+function transact(conn: HostNetConnection, text: string): { code: number; parts: string[] } {
   conn.write(host.crypto.base64encode(text + '\r\n'));
   return response(conn);
 }
@@ -74,50 +79,40 @@ function helloDomain(config: Config): string {
   return /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/.test(domain) ? domain : 'bangzi';
 }
 
-// greet runs EHLO and returns the advertised extensions as received text.
-// Servers that refuse EHLO outright get the HELO fallback, which advertises
-// nothing — a required STARTTLS then fails below instead of silently
-// downgrading to plaintext.
-function greet(conn: HostNetConnection, config: Config): string {
+// greet runs EHLO and returns the reply lines. Servers that refuse EHLO
+// outright get the HELO fallback, which advertises nothing — a required
+// STARTTLS then fails below instead of silently downgrading to plaintext.
+function greet(conn: HostNetConnection, config: Config): string[] {
   const name = helloDomain(config);
-  const ehlo = tryCommand(conn, 'EHLO ' + name);
-  if (ehlo.code === 250) return ehlo.text;
+  const ehlo = transact(conn, 'EHLO ' + name);
+  if (ehlo.code === 250) return ehlo.parts;
   if (ehlo.code === 500 || ehlo.code === 502 || ehlo.code === 504) {
-    const helo = tryCommand(conn, 'HELO ' + name);
-    if (helo.code === 250) return helo.text;
-    throw new Error('SMTP server returned ' + helo.code + ': ' + helo.text);
+    const helo = transact(conn, 'HELO ' + name);
+    if (helo.code === 250) return helo.parts;
+    throw new Error('SMTP server returned ' + helo.code + ': ' + helo.parts.join(' '));
   }
-  throw new Error('SMTP server returned ' + ehlo.code + ': ' + ehlo.text);
+  throw new Error('SMTP server returned ' + ehlo.code + ': ' + ehlo.parts.join(' '));
 }
 
-function extensionTokens(extensions: string): string[] {
-  return extensions.toUpperCase().split(/\s+/).filter(Boolean);
-}
-
-function hasExtension(extensions: string, name: string): boolean {
-  return extensionTokens(extensions).indexOf(name) >= 0;
-}
-
-// authMechanisms reads the mechanisms advertised after the AUTH extension
-// keyword. The multiline reply is joined with spaces, so only known
-// mechanism names are picked out of the token stream.
-function authMechanisms(extensions: string): string[] {
-  const tokens = extensionTokens(extensions);
-  const start = tokens.indexOf('AUTH');
-  if (start < 0) return [];
-  const known = ['PLAIN', 'LOGIN', 'CRAM-MD5', 'DIGEST-MD5', 'XOAUTH2'];
-  const mechanisms: string[] = [];
-  for (let i = start + 1; i < tokens.length; i++) {
-    if (known.indexOf(tokens[i]) >= 0 && mechanisms.indexOf(tokens[i]) < 0) mechanisms.push(tokens[i]);
+// parseExtensions reads one greeting's lines: each part is one extension
+// ("STARTTLS", "AUTH PLAIN LOGIN", ...), and the legacy "AUTH=PLAIN" form
+// is accepted alongside it. The first EHLO part is the server's own name.
+function parseExtensions(parts: string[]): { starttls: boolean; auth: string[] } {
+  let starttls = false;
+  let auth: string[] = [];
+  for (const part of parts) {
+    const tokens = part.trim().toUpperCase().split(/\s+/).filter(Boolean);
+    if (tokens[0] === 'STARTTLS') starttls = true;
+    else if (tokens[0] === 'AUTH') auth = tokens.slice(1);
+    else if (tokens[0] && tokens[0].indexOf('AUTH=') === 0) auth = [tokens[0].slice(5)].concat(tokens.slice(1));
   }
-  return mechanisms;
+  return { starttls, auth };
 }
 
-function authenticate(conn: HostNetConnection, config: Config, extensions: string): void {
+function authenticate(conn: HostNetConnection, config: Config, mechanisms: string[]): void {
   if (!config.username && !config.password) return;
   if (config.security !== 'tls' && config.security !== 'starttls') throw new Error('SMTP authentication requires TLS');
   if (!config.username || !config.password) throw new Error('SMTP username and password must both be provided');
-  const mechanisms = authMechanisms(extensions);
   if (mechanisms.indexOf('PLAIN') >= 0) {
     command(conn, 'AUTH PLAIN ' + b64('\x00' + config.username + '\x00' + config.password), [235]);
     return;
@@ -137,24 +132,15 @@ function authenticate(conn: HostNetConnection, config: Config, extensions: strin
 function encodeSubject(subject: string): string {
   const clean = subject.replace(/[\r\n]+/g, ' ').trim();
   if (!/[^\x20-\x7e]/.test(clean)) return clean;
+  // Chunk the encoded bytes, not the characters (45 bytes is 60 base64
+  // characters, inside the 75-character encoded-word limit): adjacent
+  // encoded-words are decoded as one byte stream, so a boundary may fall
+  // inside a multi-byte character.
+  const bytes = utf8Bytes(clean);
   const words: string[] = [];
-  let chunk = '';
-  for (let i = 0; i < clean.length;) {
-    let units = 1;
-    const code = clean.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff && i + 1 < clean.length) {
-      const low = clean.charCodeAt(i + 1);
-      if (low >= 0xdc00 && low <= 0xdfff) units = 2;
-    }
-    const ch = clean.slice(i, i + units);
-    if (chunk && utf8Bytes(chunk).length + utf8Bytes(ch).length > 45) {
-      words.push('=?UTF-8?B?' + b64(chunk) + '?=');
-      chunk = '';
-    }
-    chunk += ch;
-    i += units;
+  for (let i = 0; i < bytes.length; i += 45) {
+    words.push('=?UTF-8?B?' + host.crypto.base64encode(bytes.slice(i, i + 45)) + '?=');
   }
-  if (chunk) words.push('=?UTF-8?B?' + b64(chunk) + '?=');
   return words.join(' ');
 }
 
@@ -181,18 +167,17 @@ function send(config: Config, event: BangziEvent): void {
   const recipients = config.to.split(',').map((value) => value.trim()).filter(Boolean);
   if (recipients.some((value) => /[\r\n<>]/.test(value))) throw new Error('smtp-notifier: recipient address is invalid');
   if (!recipients.length) throw new Error('smtp-notifier: at least one recipient is required');
-  const implicit = config.security === 'tls';
-  const conn = host.net.connect({ host: config.host, port: config.port, tls: implicit, timeoutMs: 10000 });
+  const conn = host.net.connect({ host: config.host, port: config.port, tls: config.security === 'tls', timeoutMs: 10000 });
   try {
     expect(conn, [220]);
-    let extensions = greet(conn, config);
+    let extensions = parseExtensions(greet(conn, config));
     if (config.security === 'starttls') {
-      if (!hasExtension(extensions, 'STARTTLS')) throw new Error('SMTP server does not advertise STARTTLS');
+      if (!extensions.starttls) throw new Error('SMTP server does not advertise STARTTLS');
       command(conn, 'STARTTLS', [220]);
       conn.startTls({ serverName: config.host, timeoutMs: 10000 });
-      extensions = greet(conn, config);
+      extensions = parseExtensions(greet(conn, config));
     }
-    authenticate(conn, config, extensions);
+    authenticate(conn, config, extensions.auth);
     command(conn, 'MAIL FROM:<' + config.from + '>', [250]);
     for (const recipient of recipients) command(conn, 'RCPT TO:<' + recipient + '>', [250, 251]);
     command(conn, 'DATA', [354]);
