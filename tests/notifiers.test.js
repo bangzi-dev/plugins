@@ -372,3 +372,56 @@ describe('slack', () => {
     expect(JSON.parse(request(host).body).text).toContain('test notification');
   });
 });
+
+describe('pagerduty', () => {
+  const ACCEPTED = { http: { responses: [{ status: 202, body: '{"status":"success","message":"Event processed"}' }] } };
+
+  test('a down alert triggers an incident with custom details', () => {
+    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const result = plugin.notify(EVENT, { integrationKey: 'KEY123' });
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.url).toBe('https://events.pagerduty.com/v2/enqueue');
+    const body = JSON.parse(req.body);
+    expect(body.routing_key).toBe('KEY123');
+    expect(body.event_action).toBe('trigger');
+    expect(body.dedup_key).toBe('bangzi:m-m1');
+    expect(body.payload.summary).toContain('DOWN: API');
+    expect(body.payload.severity).toBe('critical');
+    expect(body.payload.custom_details.url).toBe('https://api.example.com');
+    expect(body.payload.custom_details.statusCode).toBe(502);
+    expect(body.payload.custom_details.error).toBe('bad gateway');
+  });
+
+  test('a recovered alert resolves the same dedup key', () => {
+    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    plugin.notify(Object.assign({}, EVENT, { type: 'up' }), { integrationKey: 'KEY123', severity: 'error' });
+    const body = JSON.parse(request(host).body);
+    expect(body.event_action).toBe('resolve');
+    expect(body.dedup_key).toBe('bangzi:m-m1');
+    expect(body.payload).toBeUndefined();
+  });
+
+  test('the configured severity rides on the trigger', () => {
+    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    plugin.notify(EVENT, { integrationKey: 'KEY123', severity: 'warning' });
+    expect(JSON.parse(request(host).body).payload.severity).toBe('warning');
+  });
+
+  test('a PagerDuty rejection throws with its errors', () => {
+    const { plugin } = setup('pagerduty', {
+      http: { responses: [{ status: 400, body: '{"status":"invalid event","errors":["Event object is malformed on payload.summary"]}' }] },
+    });
+    expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/payload\.summary/);
+  });
+
+  test('test() sends a change event, not an incident', () => {
+    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const result = plugin.test({ integrationKey: 'KEY123' });
+    expect(result.ok).toBe(true);
+    const body = JSON.parse(request(host).body);
+    expect(body.event_action).toBe('change');
+    expect(body.dedup_key).toBe('bangzi:test');
+  });
+});

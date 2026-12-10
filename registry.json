@@ -223,6 +223,36 @@
       "icon": "packages/feishu/icon.svg"
     },
     {
+      "id": "pagerduty",
+      "name": "PagerDuty",
+      "version": "1.0.0",
+      "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
+      "i18n": {
+        "zh": {
+          "name": "PagerDuty 值班通知",
+          "description": "通过 Events API v2 把可用性告警创建和解决为 PagerDuty 事件",
+          "config": {
+            "integrationKey": {
+              "title": "集成密钥",
+              "description": "PagerDuty 服务上 Events API v2 集成的 Integration Key（routing key）"
+            },
+            "severity": {
+              "title": "严重级别",
+              "description": "故障触发事件的严重级别；恢复事件会关闭同一事件"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-pagerduty",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:db0862d69cefcd455af5b6633a3ec16354fb6e2e9aaf4fbcb0c036bb3f6c37da",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pagerduty",
+      "icon": "packages/pagerduty/icon.svg"
+    },
+    {
       "id": "resend",
       "name": "Resend",
       "version": "1.1.0",
