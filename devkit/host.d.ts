@@ -178,6 +178,7 @@ interface HostNetUdpOptions {
 }
 
 interface HostNet {
+  /** TCP only; endpointFields manifests restrict this to the configured host and port. */
   connect(options: HostNetConnectOptions): HostNetConnection;
   /** Single send, single receive; returns base64, or `null` on timeout. */
   udp(options: HostNetUdpOptions): string | null;

@@ -209,6 +209,17 @@ describe('devkit validate', () => {
     expect(validateDir(dir).errors).toEqual([]);
   });
 
+  test('endpointFields permits a notifier with an empty hostname whitelist', () => {
+    const report = validateDir(writePlugin(tempDir(), {
+      'manifest.json': {
+        id: 'demo', name: 'Demo', version: '1.0.0', hostApiVersion: '^1.3.0', kind: 'notifier', description: 'demo plugin', entry: 'index.js',
+        permissions: { network: [], endpointFields: { host: 'host', port: 'port' } },
+        configSchema: { type: 'object', properties: { host: { type: 'string' }, port: { type: 'integer' } } },
+      },
+    }));
+    expect(report.errors).toEqual([]);
+  });
+
   test('a Node API in the entry file is rejected', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
@@ -367,6 +378,12 @@ describe('devkit mock host', () => {
     const host = createMockHost({});
     host.sleep(99999);
     expect(host.mock.sleeps).toEqual([5000]);
+  });
+
+  test('rejects an endpoint-only plugin trying to use another TCP destination', () => {
+    const host = createMockHost({ net: { endpoint: true, endpointHost: 'mail.example.test', endpointPort: 587 } });
+    expect(() => host.net.connect({ host: 'evil.example.test', port: 587 })).toThrow(/outside the configured endpoint/);
+    expect(() => host.net.udp({ host: 'mail.example.test', port: 587, send: '' })).toThrow(/outside the configured endpoint/);
   });
 
   test('tcp routes replay bytes and expose writes', () => {

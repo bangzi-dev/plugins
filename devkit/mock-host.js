@@ -194,11 +194,21 @@ function createKv(store) {
 }
 
 function createNet(options, records) {
+  const endpoint = options.endpoint || null;
+  const endpointPort = Number(options.endpointPort || 0);
+  const endpointHost = String(options.endpointHost || '');
+  function assertEndpoint(host, port, transport) {
+    if (!endpoint) return;
+    if (transport !== 'tcp' || String(host).toLowerCase() !== endpointHost.toLowerCase() || Number(port) !== endpointPort) {
+      throw new Error('host.net: destination is outside the configured endpoint');
+    }
+  }
   const routes = options.routes || {};
   const udpRoutes = options.udpRoutes || {};
 
   function connect(opts) {
     const o = opts || {};
+    assertEndpoint(o.host, o.port, 'tcp');
     const key = String(o.host) + ':' + String(o.port);
     const handler = routes[key];
     if (!handler) throw new Error('mock host: no TCP route registered for ' + key);
@@ -225,7 +235,7 @@ function createNet(options, records) {
         tlsListeners.push(fn);
       },
       push(bytes) {
-        pending = Buffer.concat([pending, toBuffer(bytes)]);
+        pending = Buffer.concat([pending, typeof bytes === 'string' ? Buffer.from(bytes, 'utf8') : toBuffer(bytes)]);
       },
       end() {
         pending = Buffer.alloc(0);
@@ -286,6 +296,7 @@ function createNet(options, records) {
 
   function udp(opts) {
     const o = opts || {};
+    assertEndpoint(o.host, o.port, 'udp');
     const key = String(o.host) + ':' + String(o.port);
     const handler = udpRoutes[key];
     if (!handler) throw new Error('mock host: no UDP route registered for ' + key);
@@ -304,7 +315,7 @@ function createNet(options, records) {
  * Builds a mock `host` object.
  *
  * options.http      { handler, responses, fallback, network } — scripted HTTP
- * options.net       { routes: { 'host:port': controller => {} }, udpRoutes }
+ * options.net       { routes: { 'host:port': controller => {} }, udpRoutes, endpointHost, endpointPort, endpoint }
  * options.config    object backing `host.config.get`
  * options.kv        object of pre-seeded key/value pairs
  * options.now       function returning a fixed timestamp (for signing tests)

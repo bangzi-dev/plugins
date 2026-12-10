@@ -16,7 +16,7 @@ const path = require('node:path');
 
 const { validateI18n } = require('./i18n');
 
-const HOST_API_VERSION = '1.2.0';
+const HOST_API_VERSION = '1.3.0';
 const KINDS = ['notifier', 'check', 'theme'];
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
 // The host serves manifest.icon, or a root icon.<ext> (legacy root logo.<ext>) when
@@ -228,12 +228,13 @@ function validateNetwork(manifest, source, report) {
   const hasWildcard = network.some((entry) => String(entry).charAt(0) === '*');
 
   for (const hostname of extractHosts(source)) {
+    if (manifest.permissions && manifest.permissions.endpointFields) continue;
     if (!network.some((entry) => coversEntry(entry, hostname))) {
       report.errors.push('permissions.network does not cover host "' + hostname + '" referenced by the entry file');
     }
   }
 
-  if (buildsHostDynamically(source) && !hasWildcard && !declaresHostAllowlist(source)) {
+  if (buildsHostDynamically(source) && !hasWildcard && !declaresHostAllowlist(source) && !(manifest.permissions && manifest.permissions.endpointFields)) {
     report.errors.push(
       'the entry file builds a request host at runtime: declare a wildcard in permissions.network or guard it with an explicit host allowlist array'
     );
@@ -403,15 +404,20 @@ function validateDir(dir) {
 
   if (manifest.entry === undefined) report.errors.push('manifest.entry is required');
   const network = manifest.permissions && manifest.permissions.network;
-  if (!Array.isArray(network)) {
-    report.errors.push('manifest.permissions.network must be an array');
+  if (!Array.isArray(network) && !(network === undefined && manifest.permissions && manifest.permissions.endpointFields)) {
+    report.errors.push('manifest.permissions.network must be an array unless endpointFields is declared');
   } else {
     // A check plugin dials the target the operator configured, so an empty
     // whitelist is correct there; a notifier must declare what it calls.
-    if (kind === 'notifier' && network.length === 0) {
-      report.errors.push('manifest.permissions.network must not be empty for a notifier');
+    const networkList = Array.isArray(network) ? network : [];
+    if (kind === 'notifier' && networkList.length === 0 && !(manifest.permissions && manifest.permissions.endpointFields)) {
+      report.errors.push('manifest.permissions.network must not be empty for a notifier without endpointFields');
     }
-    for (const entry of network) {
+    const endpointFields = manifest.permissions && manifest.permissions.endpointFields;
+    if (endpointFields && (kind !== 'notifier' || typeof endpointFields.host !== 'string' || typeof endpointFields.port !== 'string' || endpointFields.host === endpointFields.port || !manifest.configSchema.properties[endpointFields.host] || !manifest.configSchema.properties[endpointFields.port])) {
+      report.errors.push('permissions.endpointFields must name distinct top-level notifier config properties');
+    }
+    for (const entry of networkList) {
       if (typeof entry !== 'string' || entry === '' || entry.indexOf('/') >= 0 || entry.indexOf(':') >= 0) {
         report.errors.push('permissions.network entry "' + entry + '" must be a bare hostname or *.domain');
       }
