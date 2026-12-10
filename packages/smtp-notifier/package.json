@@ -1,6 +1,6 @@
 {
   "name": "@bangzi-dev/plugin-smtp-notifier",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bangzi notifier plugin for operator-configured SMTP servers",
   "license": "Apache-2.0",
   "author": "bangzi-dev",

@@ -421,6 +421,19 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
    only a fallback, and the job runs on Node 24 because npm 11.5.1 is the first
    release that speaks OIDC while Node 22 still bundles npm 10.
 
+   **First publish of a brand-new package.** Trusted publishing can only be
+   configured for a package npm has seen, so a new package's first version is
+   published by hand, by a logged-in owner, before `npm trust` can be set up.
+   The [`plugin-local-test`](.agents/skills/plugin-local-test/scripts/first-publish.js)
+   skill's first-publish script batches that: `--prepare`
+   does everything slow (build, login check, unpublished list) *before* an OTP
+   exists, `--publish` spends one OTP on the fast publish loop (already-published
+   packages are skipped, so a fresh OTP resumes after an `EOTP` stop), and `--pin`
+   writes the published tarballs' sha256 into `registry.json`. Publish and trust
+   commands must use `--registry=https://registry.npmjs.org` — a mirror-configured
+   `.npmrc` cannot reach the trust endpoints. Within two days of configuring trust,
+   cut the next patch version through the workflow so the configuration validates.
+
 4. Confirm the version is on npm before believing the release is missing:
 
    ```bash

@@ -1,6 +1,6 @@
 ---
 name: plugin-release
-description: Cut a release of one or more bangzi plugins — version bumps, the gate set, the plugin-<id>/v<version> path tags, watching the "Publish plugin" GitHub runs, verifying that npm has the version, and releasing registry.json. Use when the user asks to publish, tag, push a release, ship or roll out a new plugin version, release a batch under packages/, or asks why the marketplace shows an older version than the manifest on disk, even if they don't name the publish workflow.
+description: Cut a release of one or more bangzi plugins — version bumps, the gate set, the plugin-<id>/v<version> path tags, watching the "Publish plugin" GitHub runs, verifying that npm has the version, and releasing registry.json. Use when the user asks to publish, tag, push a release, ship or roll out a new plugin version, release a batch under packages/, first-publish a brand-new package that has never been on npm (manual first publish, OTP batch, npm trust setup), or asks why the marketplace shows an older version than the manifest on disk, even if they don't name the publish workflow.
 ---
 
 # Releasing bangzi plugins
@@ -79,6 +79,42 @@ git push origin --delete plugin-wecom/v1.1.0 && git push origin plugin-wecom/v1.
 
 A trusted-publisher configuration expires if nothing publishes from it within
 two days, so a batch released after a quiet stretch is worth piloting.
+
+## First publish of a brand-new package
+
+A package npm has never seen has no settings page to attach a trusted
+publisher to, so its **first version is published by hand** by a logged-in
+owner, trusted publishing is configured afterwards, and a workflow publish
+within two days validates the configuration (an unused configuration
+expires; recreate it). The batch mechanics — prepare everything slow
+before the OTP exists, spend one OTP on the publish loop, then pin —
+live in the `plugin-local-test` skill's
+`scripts/first-publish.js` (`--prepare` / `--publish` / `--pin`); the
+runbook and traps are in that skill's "First-publish bootstrap" section.
+The short version:
+
+1. `npm login --registry=https://registry.npmjs.org` (browser + 2FA). A
+   mirror-configured `~/.npmrc` cannot publish to the real registry and
+   its trust endpoints 404 — always pass the official registry explicitly.
+2. `--prepare`, then `--publish` with one fresh OTP for the whole batch
+   (the script skips anything already on npm, so an `EOTP` stop resumes
+   cleanly). Seven packages landed inside a single OTP window in
+   practice, ~3–5s each.
+3. `--pin`, retrying through the read-side propagation lag (a green
+   publish answers 404 for minutes; the publish output, not `npm view`,
+   is the ground truth in that window), then commit the pins.
+4. `npm trust github @bangzi-dev/plugin-<id> --repository bangzi-dev/plugins
+   --file publish.yml --allow-publish` per package (official registry).
+5. Cut the next patch version through the normal tag flow within two
+   days so the configuration validates — rerunning the manually
+   published version's tag proves nothing (`cannot publish over`).
+
+Check whether a package needs this at all with
+`curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-<id>` (404 =
+never published), not by trusting the manifest version — a package can
+sit merged-but-unpublished indefinitely (`smtp-notifier` did, alongside
+the six notifiers whose first publish is documented in the
+`plugin-local-test` skill).
 
 ## Watching the runs
 

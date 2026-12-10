@@ -1,7 +1,7 @@
 {
   "id": "pushover",
   "name": "Pushover",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",

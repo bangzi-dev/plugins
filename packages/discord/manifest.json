@@ -1,7 +1,7 @@
 {
   "id": "discord",
   "name": "Discord Webhook",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApiVersion": "^1.0.0",
   "kind": "notifier",
   "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",

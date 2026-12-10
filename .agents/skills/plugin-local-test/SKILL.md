@@ -29,6 +29,7 @@ in except where noted.
 | `scripts/mini-registry.js` | npm-metadata + tarball stand-in (`PACKS_DIR`, `IDS`, `PORT`, optional `REGISTRY_JSON` to also serve `/registry.json` and verify pins) |
 | `scripts/e2e-local.js` | settings → market → install → enable → channel → test, driven by a configs JSON file |
 | `scripts/probe.js` | lighter-weight alternative: run one plugin's `test()`/`notify()` outside the app with a curl-backed synchronous `host.http`, using fake credentials |
+| `scripts/first-publish.js` | manual first publish of brand-new packages (never on npm) in `--prepare` / `--publish` (one OTP) / `--pin` phases — see "First-publish bootstrap" below |
 
 `assets/example-configs.json` has fake-credential configs for the six
 webhook/SMS notifiers shipped in PR #7 (discord, slack, pagerduty,
@@ -160,6 +161,70 @@ and verify the user's pre-existing instances are untouched
 (`pgrep -fl '[b]angzi serve'` before and after should differ only by your
 test instance). Also stop any vendored servers you started
 (`bun …/mini-registry.js`).
+
+## First-publish bootstrap for brand-new packages
+
+A package npm has never seen cannot be given a trusted publisher (the
+npm settings page for it does not exist yet), so its first version is
+published **by hand** by a logged-in owner, then trusted publishing is
+configured, then a workflow publish validates the configuration.
+`scripts/first-publish.js` (this skill) batches the hand publish around
+the 2FA OTP's 30-second window:
+
+```bash
+bun .agents/skills/plugin-local-test/scripts/first-publish.js --prepare [id ...]
+# ... owner logs in (browser + 2FA) against the OFFICIAL registry:
+#     npm login --registry=https://registry.npmjs.org
+# ... owner sends a fresh 6-digit OTP; run immediately, nothing else first:
+NPM_OTP=<code> bun .agents/skills/plugin-local-test/scripts/first-publish.js --publish [id ...]
+bun .agents/skills/plugin-local-test/scripts/first-publish.js --pin [id ...]
+```
+
+What the phases do, and the traps each one exists for:
+
+- **`--prepare`** does everything slow *before* any OTP exists: builds
+  the entries, confirms `npm whoami` against `registry.npmjs.org`, and
+  lists which packages are still unpublished (`npm view` 404). Publish
+  and trust commands must use `--registry=https://registry.npmjs.org`
+  explicitly — a mirror-configured `~/.npmrc` (e.g. npmmirror) cannot
+  publish to the real registry and its trust endpoints return 404,
+  which reads exactly like "the package does not exist".
+- **`--publish`** is only the loop: whoami once, skip already-published,
+  then `npm publish --access public --otp <code>` per package. One OTP
+  proved reusable across a whole batch within its window (seven
+  packages, ~3–5s each, landed in one window). If the window rolls over
+  mid-batch it stops at the first `EOTP`, prints what remains, and a
+  fresh OTP resumes — published packages are skipped, so the loop is
+  idempotent. Splitting the id list is the easy way to shrink a batch
+  to one window. Never let the script spend an OTP before the login
+  check passes.
+- **`--pin`** writes the published tarballs' sha256 into
+  `registry.json`. The registry's read side lags a publish by minutes —
+  the first package answers 200 after ~90s while later ones still 404 —
+  so "not published yet" from the pin step right after a green publish
+  is propagation lag, not failure. Retry until every pin lands; the
+  publish output (`ok <pkg>@<version>`) is the ground truth meanwhile.
+  Commit the pin changes to `main` afterwards (same as any registry
+  change); manual publishing bypasses the workflow's automatic pin.
+- **Then trusted publishing, per package** (no OTP pressure, no hurry
+  except the 2-day validation clock):
+  `npm trust github @bangzi-dev/plugin-<id> --repository bangzi-dev/plugins --file publish.yml --allow-publish`
+  (official registry, logged-in owner; each call may ask for a browser
+  2FA confirmation). A fresh configuration expires unless a publish
+  succeeds *through the workflow* within two days — since the manual
+  publish already consumed that version, the validating publish is the
+  next patch version cut through the normal tag flow (see the
+  `plugin-release` skill). Do not rerun the same tag: `npm publish`
+  over an existing version fails by design and validates nothing.
+- The same bootstrap applies to any package npm returns 404 for,
+  however it got into the index — check with
+  `curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-<id>` rather
+  than trusting the manifest version. (As of PR #7's release,
+  `smtp-notifier` was in exactly this state alongside the six new
+  notifiers.)
+- The OTP itself ends up in the shell command that spends it; that is
+  acceptable precisely because it expires in seconds. The long-lived
+  authority is the login session — never write a token into the script.
 
 ## Without the app: the probe script
 
