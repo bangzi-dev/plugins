@@ -12,7 +12,7 @@
       "config": {
         "host": { "title": "SMTP 服务器", "description": "邮件服务器的主机名或 IP 地址" },
         "port": { "title": "端口" },
-        "security": { "title": "TLS 模式" },
+        "security": { "title": "TLS 模式", "description": "“无”表示明文发送：邮件与内容将不加密，含凭据的登录会被拒绝" },
         "from": { "title": "发件人地址" },
         "to": { "title": "收件人", "description": "可填写多个逗号分隔的邮箱地址" },
         "username": { "title": "用户名" },
@@ -32,7 +32,7 @@
     "properties": {
       "host": { "type": "string", "title": "SMTP server", "description": "Hostname or IP address of your SMTP server" },
       "port": { "type": "integer", "title": "Port", "minimum": 1, "maximum": 65535 },
-      "security": { "type": "string", "title": "TLS mode", "enum": ["starttls", "tls", "none"] },
+      "security": { "type": "string", "title": "TLS mode", "description": "Use none only for a trusted plaintext relay: mail is sent unencrypted and credentials are refused", "enum": ["starttls", "tls", "none"] },
       "from": { "type": "string", "title": "From address" },
       "to": { "type": "string", "title": "Recipients", "description": "Comma-separated email addresses" },
       "username": { "type": "string", "title": "Username" },
