@@ -1,0 +1,58 @@
+{
+  "id": "discord",
+  "name": "Discord Webhook",
+  "version": "1.0.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
+  "i18n": {
+    "zh": {
+      "name": "Discord Webhook 机器人",
+      "description": "通过 Discord 传入 Webhook 把可用性告警以彩色嵌入消息推送到 Discord 频道",
+      "config": {
+        "webhookUrl": {
+          "title": "Webhook 地址",
+          "description": "Discord 频道集成中复制的 Webhook 地址，例如 https://discord.com/api/webhooks/123/xxxxxx"
+        },
+        "username": {
+          "title": "显示用户名",
+          "description": "可选；覆盖 Webhook 默认的机器人名称"
+        },
+        "avatarUrl": {
+          "title": "头像地址",
+          "description": "可选；覆盖 Webhook 默认的头像图片地址"
+        }
+      }
+    }
+  },
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["discord.com", "discordapp.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["webhookUrl"],
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "title": "Webhook URL",
+        "format": "password",
+        "description": "The incoming webhook URL copied from the Discord channel integration, e.g. https://discord.com/api/webhooks/123/xxxxxx"
+      },
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Optional; overrides the webhook's default bot name"
+      },
+      "avatarUrl": {
+        "type": "string",
+        "title": "Avatar URL",
+        "description": "Optional; overrides the webhook's default avatar image"
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

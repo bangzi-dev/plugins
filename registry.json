@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-08T00:00:00.000Z",
+  "updatedAt": "2026-12-10T00:00:00.000Z",
   "plugins": [
     {
       "id": "bark",
@@ -153,6 +153,40 @@
       "integrity": "sha256:ff0a8c7c60bb999b5214f1ad455018235e9c9fd4125437405ee0396068d330ff",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
       "icon": "packages/dingtalk/icon.svg"
+    },
+    {
+      "id": "discord",
+      "name": "Discord Webhook",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
+      "i18n": {
+        "zh": {
+          "name": "Discord Webhook 机器人",
+          "description": "通过 Discord 传入 Webhook 把可用性告警以彩色嵌入消息推送到 Discord 频道",
+          "config": {
+            "webhookUrl": {
+              "title": "Webhook 地址",
+              "description": "Discord 频道集成中复制的 Webhook 地址，例如 https://discord.com/api/webhooks/123/xxxxxx"
+            },
+            "username": {
+              "title": "显示用户名",
+              "description": "可选；覆盖 Webhook 默认的机器人名称"
+            },
+            "avatarUrl": {
+              "title": "头像地址",
+              "description": "可选；覆盖 Webhook 默认的头像图片地址"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-discord",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:04a564159f2d89b81f047945f3161038705eebde8c54129bfdbbc1f44d8c0185",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
+      "icon": "packages/discord/icon.svg"
     },
     {
       "id": "feishu",

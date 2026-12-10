@@ -267,3 +267,62 @@ describe('resend', () => {
     );
   });
 });
+
+describe('discord', () => {
+  const HOOK = 'https://discord.com/api/webhooks/123456789/abcDEF_token-1';
+
+  test('posts a coloured embed to the webhook URL', () => {
+    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const result = plugin.notify(EVENT, { webhookUrl: HOOK });
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.method).toBe('POST');
+    expect(req.url).toBe(HOOK);
+    expect(req.headers['Content-Type']).toBe('application/json');
+
+    const body = JSON.parse(req.body);
+    expect(body.embeds).toHaveLength(1);
+    expect(body.embeds[0].title).toContain('DOWN: API');
+    expect(body.embeds[0].description).toContain('https://api.example.com');
+    expect(body.embeds[0].description).toContain('bad gateway');
+    expect(body.embeds[0].color).toBe(15158332);
+    expect(body.username).toBeUndefined();
+  });
+
+  test('recovered embeds are green and overrides ride along', () => {
+    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    plugin.notify(Object.assign({}, EVENT, { type: 'up' }), {
+      webhookUrl: HOOK + '?wait=true',
+      username: 'Bangzi Alerts',
+      avatarUrl: 'https://example.com/a.png',
+    });
+
+    const req = request(host);
+    expect(req.url).toBe(HOOK);
+    const body = JSON.parse(req.body);
+    expect(body.embeds[0].color).toBe(3066993);
+    expect(body.username).toBe('Bangzi Alerts');
+    expect(body.avatar_url).toBe('https://example.com/a.png');
+  });
+
+  test('a Discord error body throws with its message and code', () => {
+    const { plugin } = setup('discord', {
+      http: { responses: [{ status: 404, body: '{"message":"Unknown Webhook","code":10015}' }] },
+    });
+    expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/Unknown Webhook \(code 10015\) \(HTTP 404\)/);
+  });
+
+  test('a non-webhook URL is refused before any call', () => {
+    const { host, plugin } = setup('discord', ok('{}'));
+    expect(() => plugin.notify(EVENT, { webhookUrl: 'https://example.com/hook' })).toThrow(/not a Discord webhook URL/);
+    expect(host.mock.requests.length).toBe(0);
+  });
+
+  test('test() sends a test embed', () => {
+    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const result = plugin.test({ webhookUrl: HOOK });
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(request(host).body).embeds[0].title).toContain('test notification');
+  });
+});
