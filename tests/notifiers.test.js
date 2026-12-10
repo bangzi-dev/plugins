@@ -478,3 +478,46 @@ describe('aliyun-sms', () => {
     expect(host.mock.requests.length).toBe(0);
   });
 });
+
+describe('ntfy', () => {
+  const ACCEPTED = { http: { responses: [{ status: 200, body: '{"id":"abc","event":"message","topic":"bangzi-alerts"}' }] } };
+
+  test('a down alert publishes at maximum priority with a click URL', () => {
+    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const result = plugin.notify(EVENT, { topic: 'bangzi-alerts' });
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.url).toBe('https://ntfy.sh/');
+    const body = JSON.parse(req.body);
+    expect(body.topic).toBe('bangzi-alerts');
+    expect(body.title).toContain('DOWN: API');
+    expect(body.message).toContain('bad gateway');
+    expect(body.priority).toBe(5);
+    expect(body.tags).toEqual(['warning']);
+    expect(body.click).toBe('https://api.example.com');
+    expect(req.headers.Authorization).toBeUndefined();
+  });
+
+  test('recovery publishes quieter and a token rides as a bearer header', () => {
+    const { host, plugin } = setup('ntfy', ACCEPTED);
+    plugin.notify(Object.assign({}, EVENT, { type: 'up' }), { topic: 'bangzi-alerts', accessToken: 'tk_secret' });
+    const req = request(host);
+    expect(req.headers.Authorization).toBe('Bearer tk_secret');
+    const body = JSON.parse(req.body);
+    expect(body.priority).toBe(3);
+    expect(body.tags).toEqual(['heavy_check_mark']);
+  });
+
+  test('an error-shaped response throws', () => {
+    const { plugin } = setup('ntfy', { http: { responses: [{ status: 400, body: '{"code":40001,"error":"topic is invalid"}' }] } });
+    expect(() => plugin.notify(EVENT, { topic: 'bangzi-alerts' })).toThrow(/topic is invalid \(HTTP 400\)/);
+  });
+
+  test('test() publishes a test message', () => {
+    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const result = plugin.test({ topic: 'bangzi-alerts' });
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(request(host).body).title).toContain('test notification');
+  });
+});

@@ -269,6 +269,36 @@
       "icon": "packages/feishu/icon.svg"
     },
     {
+      "id": "ntfy",
+      "name": "ntfy",
+      "version": "1.0.0",
+      "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",
+      "i18n": {
+        "zh": {
+          "name": "ntfy 推送",
+          "description": "把可用性告警发布到公共 ntfy.sh 推送服务的主题上",
+          "config": {
+            "topic": {
+              "title": "主题",
+              "description": "ntfy 主题名，例如 bangzi-alerts-xxxx；在手机 App 中订阅同一主题即可接收"
+            },
+            "accessToken": {
+              "title": "访问令牌",
+              "description": "可选；ntfy.sh 账号的访问令牌（tk_...），用于受保护主题的鉴权"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-ntfy",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:37db4443d23fe83c427cc3ae168bf08c942bb1c62015d266949c47fdb67079db",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/ntfy",
+      "icon": "packages/ntfy/icon.svg"
+    },
+    {
       "id": "pagerduty",
       "name": "PagerDuty",
       "version": "1.0.0",
