@@ -223,18 +223,61 @@ function validatePluginFiles(files, manifest, report) {
   }
 }
 
+function hasOwn(obj, key) {
+  return !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function endpointFieldsOf(manifest) {
+  const permissions = manifest.permissions;
+  return permissions && typeof permissions === 'object' ? permissions.endpointFields : undefined;
+}
+
+function schemaProperties(manifest) {
+  const schema = manifest.configSchema;
+  if (!schema || typeof schema !== 'object') return {};
+  const properties = schema.properties;
+  return properties && typeof properties === 'object' ? properties : {};
+}
+
+function propHasType(prop, type) {
+  if (!prop || typeof prop !== 'object') return false;
+  if (prop.type === type) return true;
+  return Array.isArray(prop.type) && prop.type.indexOf(type) >= 0;
+}
+
+// Mirrors endpointSchemaProblem in the host: the named property must be
+// declared in the manifest's own schema (hasOwn, so an inherited name like
+// "constructor" does not count) with the shape the host reads at call time,
+// and neither endpoint field may be a secret field.
+function endpointPropOk(properties, name, type) {
+  if (!hasOwn(properties, name)) return false;
+  const prop = properties[name];
+  return propHasType(prop, type) && (!prop || prop.format !== 'password');
+}
+
 function validateNetwork(manifest, source, report) {
   const network = (manifest.permissions && manifest.permissions.network) || [];
   const hasWildcard = network.some((entry) => String(entry).charAt(0) === '*');
 
+  if (endpointFieldsOf(manifest)) {
+    // Endpoint-scoped plugins reach exactly one configured TCP endpoint.
+    // HTTP is unavailable to them in the host, so any host.http use in the
+    // entry would work here and fail on load: flag it in the source. Host
+    // literals and runtime-built hosts need no whitelist coverage — the
+    // destination is the operator's config, enforced by the host.
+    if (/\bhost\s*\.\s*http\b/.test(stripCommentsAndStrings(source))) {
+      report.errors.push('permissions.endpointFields plugins cannot use host.http: HTTP is unavailable to endpoint-scoped plugins');
+    }
+    return;
+  }
+
   for (const hostname of extractHosts(source)) {
-    if (manifest.permissions && manifest.permissions.endpointFields) continue;
     if (!network.some((entry) => coversEntry(entry, hostname))) {
       report.errors.push('permissions.network does not cover host "' + hostname + '" referenced by the entry file');
     }
   }
 
-  if (buildsHostDynamically(source) && !hasWildcard && !declaresHostAllowlist(source) && !(manifest.permissions && manifest.permissions.endpointFields)) {
+  if (buildsHostDynamically(source) && !hasWildcard && !declaresHostAllowlist(source)) {
     report.errors.push(
       'the entry file builds a request host at runtime: declare a wildcard in permissions.network or guard it with an explicit host allowlist array'
     );
@@ -410,12 +453,38 @@ function validateDir(dir) {
     // A check plugin dials the target the operator configured, so an empty
     // whitelist is correct there; a notifier must declare what it calls.
     const networkList = Array.isArray(network) ? network : [];
-    if (kind === 'notifier' && networkList.length === 0 && !(manifest.permissions && manifest.permissions.endpointFields)) {
+    const endpointFields = endpointFieldsOf(manifest);
+    if (kind === 'notifier' && networkList.length === 0 && !endpointFields) {
       report.errors.push('manifest.permissions.network must not be empty for a notifier without endpointFields');
     }
-    const endpointFields = manifest.permissions && manifest.permissions.endpointFields;
-    if (endpointFields && (kind !== 'notifier' || typeof endpointFields.host !== 'string' || typeof endpointFields.port !== 'string' || endpointFields.host === endpointFields.port || !manifest.configSchema.properties[endpointFields.host] || !manifest.configSchema.properties[endpointFields.port])) {
-      report.errors.push('permissions.endpointFields must name distinct top-level notifier config properties');
+    if (endpointFields) {
+      // Mirrors the host: a notifier only, distinct plain property names,
+      // each declared (as an own schema property) with a non-secret string
+      // or integer type, and never combined with the static whitelist. The
+      // own-property and type checks go through helpers so a missing or
+      // shapeless configSchema reports errors instead of throwing.
+      const properties = schemaProperties(manifest);
+      const namesValid =
+        typeof endpointFields === 'object' &&
+        !Array.isArray(endpointFields) &&
+        typeof endpointFields.host === 'string' &&
+        /^[A-Za-z][A-Za-z0-9_]*$/.test(endpointFields.host) &&
+        typeof endpointFields.port === 'string' &&
+        /^[A-Za-z][A-Za-z0-9_]*$/.test(endpointFields.port) &&
+        endpointFields.host !== endpointFields.port;
+      if (
+        kind !== 'notifier' ||
+        !namesValid ||
+        !endpointPropOk(properties, endpointFields.host, 'string') ||
+        !endpointPropOk(properties, endpointFields.port, 'integer')
+      ) {
+        report.errors.push(
+          'permissions.endpointFields must name distinct top-level notifier config properties declared as a non-secret string (host) and integer (port)'
+        );
+      }
+      if (networkList.length > 0) {
+        report.errors.push('permissions.endpointFields cannot be combined with permissions.network');
+      }
     }
     for (const entry of networkList) {
       if (typeof entry !== 'string' || entry === '' || entry.indexOf('/') >= 0 || entry.indexOf(':') >= 0) {

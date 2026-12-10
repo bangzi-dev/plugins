@@ -282,7 +282,8 @@
               "title": "端口"
             },
             "security": {
-              "title": "TLS 模式"
+              "title": "TLS 模式",
+              "description": "“无”表示明文发送：邮件与内容将不加密，含凭据的登录会被拒绝"
             },
             "from": {
               "title": "发件人地址"

@@ -209,15 +209,118 @@ describe('devkit validate', () => {
     expect(validateDir(dir).errors).toEqual([]);
   });
 
+  const endpointIndex =
+    "module.exports = { notify: function (e, c) { var conn = host.net.connect({ host: c.host, port: c.port }); conn.close(); return { ok: true }; }, test: function (c) { return { ok: true }; } };";
+  function endpointManifest(permissions, configSchema) {
+    return {
+      id: 'demo', name: 'Demo', version: '1.0.0', hostApiVersion: '^1.3.0', kind: 'notifier', description: 'demo plugin', entry: 'index.js',
+      permissions,
+      configSchema,
+    };
+  }
+  const endpointSchema = { type: 'object', properties: { host: { type: 'string' }, port: { type: 'integer' } } };
+
   test('endpointFields permits a notifier with an empty hostname whitelist', () => {
     const report = validateDir(writePlugin(tempDir(), {
-      'manifest.json': {
-        id: 'demo', name: 'Demo', version: '1.0.0', hostApiVersion: '^1.3.0', kind: 'notifier', description: 'demo plugin', entry: 'index.js',
-        permissions: { network: [], endpointFields: { host: 'host', port: 'port' } },
-        configSchema: { type: 'object', properties: { host: { type: 'string' }, port: { type: 'integer' } } },
-      },
+      'manifest.json': endpointManifest({ network: [], endpointFields: { host: 'host', port: 'port' } }, endpointSchema),
+      'index.js': endpointIndex,
     }));
     expect(report.errors).toEqual([]);
+  });
+
+  test('endpointFields also permits an omitted hostname whitelist', () => {
+    const report = validateDir(writePlugin(tempDir(), {
+      'manifest.json': endpointManifest({ endpointFields: { host: 'host', port: 'port' } }, endpointSchema),
+      'index.js': endpointIndex,
+    }));
+    expect(report.errors).toEqual([]);
+  });
+
+  test('endpointFields cannot be combined with a hostname whitelist', () => {
+    const report = validateDir(writePlugin(tempDir(), {
+      'manifest.json': endpointManifest({ network: ['api.example.com'], endpointFields: { host: 'host', port: 'port' } }, endpointSchema),
+      'index.js': endpointIndex,
+    }));
+    expect(report.errors.join(' ')).toMatch(/endpointFields.*cannot be combined/);
+  });
+
+  test('endpointFields without a configSchema is reported, not a crash', () => {
+    const manifest = endpointManifest({ endpointFields: { host: 'host', port: 'port' } }, undefined);
+    delete manifest.configSchema;
+    let report;
+    expect(() => {
+      report = validateDir(writePlugin(tempDir(), { 'manifest.json': manifest, 'index.js': endpointIndex }));
+    }).not.toThrow();
+    expect(report.errors.join(' ')).toMatch(/endpointFields|configSchema/);
+  });
+
+  test('endpointFields with a schema lacking properties is reported, not a crash', () => {
+    let report;
+    expect(() => {
+      report = validateDir(writePlugin(tempDir(), {
+        'manifest.json': endpointManifest({ endpointFields: { host: 'host', port: 'port' } }, { type: 'object' }),
+        'index.js': endpointIndex,
+      }));
+    }).not.toThrow();
+    expect(report.errors.join(' ')).toMatch(/endpointFields/);
+  });
+
+  test('endpointFields must name real schema properties of the right type', () => {
+    const cases = [
+      // Absent from the schema entirely.
+      { type: 'object', properties: { other: { type: 'string' } } },
+      // Inherited names must not count as declared properties.
+      { type: 'object', properties: { port: { type: 'integer' } } },
+      // Wrong shapes: the host reads a string and an integer at call time.
+      { type: 'object', properties: { host: { type: 'integer' }, port: { type: 'integer' } } },
+      { type: 'object', properties: { host: { type: 'string' }, port: { type: 'string' } } },
+      { type: 'object', properties: { host: { type: 'string' }, port: { type: 'number' } } },
+      // Endpoint fields must not be secret fields.
+      { type: 'object', properties: { host: { type: 'string', format: 'password' }, port: { type: 'integer' } } },
+      { type: 'object', properties: { host: { type: 'string' }, port: { type: 'integer', format: 'password' } } },
+    ];
+    for (const configSchema of cases) {
+      const report = validateDir(writePlugin(tempDir(), {
+        'manifest.json': endpointManifest({ endpointFields: { host: 'host', port: 'port' } }, configSchema),
+        'index.js': endpointIndex,
+      }));
+      expect(report.errors.join(' ')).toMatch(/endpointFields/);
+    }
+
+    // Type lists that include the required type are fine.
+    const report = validateDir(writePlugin(tempDir(), {
+      'manifest.json': endpointManifest(
+        { endpointFields: { host: 'host', port: 'port' } },
+        { type: 'object', properties: { host: { type: ['string', 'null'] }, port: { type: ['integer', 'null'] } } }
+      ),
+      'index.js': endpointIndex,
+    }));
+    expect(report.errors).toEqual([]);
+  });
+
+  test('endpointFields names must be plain config property names', () => {
+    for (const endpointFields of [
+      { host: '__proto__', port: 'port' },
+      { host: 'constructor', port: 'port' },
+      { host: 'host', port: 'host' },
+      { host: 'ho-st', port: 'port' },
+      { host: 'host', port: '1port' },
+    ]) {
+      const report = validateDir(writePlugin(tempDir(), {
+        'manifest.json': endpointManifest({ endpointFields }, endpointSchema),
+        'index.js': endpointIndex,
+      }));
+      expect(report.errors.join(' ')).toMatch(/endpointFields/);
+    }
+  });
+
+  test('an endpoint-scoped plugin may not use host.http', () => {
+    const report = validateDir(writePlugin(tempDir(), {
+      'manifest.json': endpointManifest({ endpointFields: { host: 'host', port: 'port' } }, endpointSchema),
+      'index.js':
+        "module.exports = { notify: function (e, c) { host.http.post('https://api.example.com/hook', { body: '{}' }); return { ok: true }; }, test: function (c) { return { ok: true }; } };",
+    }));
+    expect(report.errors.join(' ')).toMatch(/endpointFields|host\.http/);
   });
 
   test('a Node API in the entry file is rejected', () => {
@@ -384,6 +487,38 @@ describe('devkit mock host', () => {
     const host = createMockHost({ net: { endpoint: true, endpointHost: 'mail.example.test', endpointPort: 587 } });
     expect(() => host.net.connect({ host: 'evil.example.test', port: 587 })).toThrow(/outside the configured endpoint/);
     expect(() => host.net.udp({ host: 'mail.example.test', port: 587, send: '' })).toThrow(/outside the configured endpoint/);
+  });
+
+  test('endpoint restrictions apply from endpointHost/endpointPort alone', () => {
+    // The legacy `endpoint: true` flag must not be required: stating the
+    // configured endpoint is enough, and forgetting the flag must not
+    // silently turn the restriction off.
+    const host = createMockHost({ net: { endpointHost: 'mail.example.test', endpointPort: 587 } });
+    expect(() => host.net.connect({ host: 'mail.example.test', port: 465 })).toThrow(/outside the configured endpoint/);
+    expect(() => host.net.udp({ host: 'mail.example.test', port: 587, send: '' })).toThrow(/outside the configured endpoint/);
+  });
+
+  test('endpoint-scoped plugins cannot use host.http in the mock either', () => {
+    const host = createMockHost({ net: { endpointHost: 'mail.example.test', endpointPort: 587 } });
+    expect(() => host.http.get('https://mail.example.test/')).toThrow(/HTTP is unavailable to endpoint-scoped plugins/);
+    expect(() => host.http.post('https://evil.example.test/hook', { body: '{}' })).toThrow(/HTTP is unavailable/);
+  });
+
+  test('endpoint matching ignores case and a trailing root dot', () => {
+    const host = createMockHost({
+      net: {
+        endpointHost: 'mail.example.test',
+        endpointPort: 587,
+        routes: {
+          'mail.example.test:587': (ctl) => {
+            ctl.push('220 ready\r\n');
+          },
+        },
+      },
+    });
+    const conn = host.net.connect({ host: 'MAIL.example.test.', port: 587 });
+    expect(host.mock.connections).toHaveLength(1);
+    conn.close();
   });
 
   test('tcp routes replay bytes and expose writes', () => {
