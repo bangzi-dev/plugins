@@ -1,0 +1,25 @@
+{
+  "discord": {
+    "webhookUrl": "https://discord.com/api/webhooks/123456789012345678/faketokenABC123_-xyz"
+  },
+  "slack": {
+    "webhookUrl": "https://hooks.slack.com/services/T00000000/B00000000/FAKESECRET00"
+  },
+  "pagerduty": {
+    "integrationKey": "fake-integration-key-0000"
+  },
+  "aliyun-sms": {
+    "accessKeyId": "LTAIFakeProbeKey0000",
+    "accessKeySecret": "fakeSecretValue0000",
+    "signName": "Bangzi监控",
+    "templateCode": "SMS_123456789",
+    "phoneNumbers": "13800000000"
+  },
+  "ntfy": {
+    "topic": "AUTO"
+  },
+  "pushover": {
+    "apiToken": "fakeAppToken0000",
+    "userKey": "fakeUserKey0000"
+  }
+}
