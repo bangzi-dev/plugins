@@ -96,10 +96,11 @@ function dataPayload(capture) {
 }
 
 function decodeEncodedWords(subject) {
+  // Adjacent encoded-words form one byte stream: browsers and mail clients
+  // concatenate the decoded bytes before interpreting the charset, so decode
+  // the concatenation rather than each word in isolation.
   const words = subject.match(/=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=/g) || [];
-  return words
-    .map((word) => Buffer.from(word.slice('=?UTF-8?B?'.length, -2), 'base64').toString('utf8'))
-    .join('');
+  return Buffer.concat(words.map((word) => Buffer.from(word.slice('=?UTF-8?B?'.length, -2), 'base64'))).toString('utf8');
 }
 
 describe('smtp-notifier', () => {
@@ -194,6 +195,33 @@ describe('smtp-notifier', () => {
     expect(words.length).toBeGreaterThan(1);
     for (const word of words) expect(word.length).toBeLessThanOrEqual(75);
     expect(decodeEncodedWords(subjectLine.slice('Subject: '.length))).toBe('[Bangzi] DOWN: ' + name);
+  });
+
+  test('long subjects round-trip even when a chunk boundary splits a character', () => {
+    const { plugin, capture } = setup();
+    // The one-byte 'x' shifts the Chinese text so a 45-byte chunk boundary
+    // lands inside a character; the concatenated byte stream must still
+    // decode to the original subject.
+    const name = 'x' + '服务监控'.repeat(20);
+    plugin.notify({ type: 'down', monitor: { name }, check: {}, occurredAt: 'now' }, CONFIG);
+    const subjectLine = dataPayload(capture).split(CRLF).find((line) => line.startsWith('Subject:'));
+    for (const word of subjectLine.slice('Subject: '.length).split(' ')) expect(word.length).toBeLessThanOrEqual(75);
+    expect(decodeEncodedWords(subjectLine.slice('Subject: '.length))).toBe('[Bangzi] DOWN: ' + name);
+  });
+
+  test('accepts the legacy AUTH=PLAIN advertisement form', () => {
+    const { plugin, capture } = setup({
+      ehloLines: ['250-mail.example.test', '250-STARTTLS', '250 AUTH=PLAIN'],
+    });
+    expect(plugin.notify({ type: 'down', monitor: { name: 'API' }, check: {}, occurredAt: 'now' }, CONFIG)).toEqual({ ok: true });
+    expect(capture.join('')).toContain('AUTH PLAIN ');
+  });
+
+  test('reads AUTH advertised on a continuation line', () => {
+    const { plugin } = setup({
+      ehloLines: ['250-mail.example.test', '250-STARTTLS', '250-AUTH PLAIN', '250 HELP'],
+    });
+    expect(plugin.notify({ type: 'down', monitor: { name: 'API' }, check: {}, occurredAt: 'now' }, CONFIG)).toEqual({ ok: true });
   });
 
   test('falls back to AUTH LOGIN when PLAIN is not advertised', () => {
