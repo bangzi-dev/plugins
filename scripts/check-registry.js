@@ -12,6 +12,12 @@ const { iconPathProblem } = require('@bangzi-dev/devkit/validate');
 const { validateI18n, i18nEqual } = require('@bangzi-dev/devkit/i18n');
 
 const ROOT = path.resolve(__dirname, '..');
+// The schema version this host understands. Version 2 added the per-entry
+// integrity pin, and the host refuses a version 2 entry without one, so an index
+// that claims 2 has to satisfy it here rather than at install time.
+const SUPPORTED_VERSION = 2;
+// The shape the host parses: "sha256:" and sixty-four hex characters.
+const INTEGRITY = /^sha256:[0-9a-f]{64}$/;
 const REQUIRED_FIELDS = [
   'id',
   'name',
@@ -38,11 +44,29 @@ function packageDirs() {
     .sort();
 }
 
+// integrityProblemFor is the schema rule in one place, so the test can drive it
+// with synthetic entries instead of a whole registry: a version 2 index exists to
+// pin artifacts, and the host refuses an install whose entry has no pin.
+function integrityProblemFor(entry, version) {
+  if (entry.integrity !== undefined && !INTEGRITY.test(entry.integrity)) {
+    return 'integrity is not "sha256:<64 hex>"';
+  }
+  if (version >= 2 && entry.integrity === undefined) {
+    return 'needs integrity "sha256:<64 hex>" at schema version ' + version;
+  }
+  return null;
+}
+
 function checkRegistry() {
   const errors = [];
   const registry = readJson(path.join(ROOT, 'registry.json'));
 
   if (typeof registry.version !== 'number') errors.push('registry.json: top-level "version" must be a number');
+  if (registry.version > SUPPORTED_VERSION) {
+    errors.push(
+      'registry.json: schema version ' + registry.version + ' is newer than ' + SUPPORTED_VERSION + ', which is the newest bangzi reads'
+    );
+  }
   if (typeof registry.updatedAt !== 'string' || registry.updatedAt === '') {
     errors.push('registry.json: top-level "updatedAt" must be a non-empty string');
   }
@@ -69,6 +93,9 @@ function checkRegistry() {
     }
     if (seen.has(entry.id)) errors.push('registry.json: duplicate id "' + entry.id + '"');
     seen.add(entry.id);
+
+    const integrityProblem = integrityProblemFor(entry, registry.version);
+    if (integrityProblem) errors.push('registry.json: entry "' + (entry.id || '?') + '" ' + integrityProblem);
 
     // The icon is optional and relative to the index itself, which is what lets a
     // mirror of registry.json keep resolving. The host only ever builds a URL on
@@ -145,6 +172,6 @@ function main() {
   process.exit(errors.length > 0 ? 1 : 0);
 }
 
-module.exports = { checkRegistry, REQUIRED_FIELDS };
+module.exports = { checkRegistry, REQUIRED_FIELDS, integrityProblemFor, SUPPORTED_VERSION };
 
 if (require.main === module) main();
