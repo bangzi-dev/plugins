@@ -145,7 +145,13 @@ reader, SCRAM-SHA-256 math, target parsing, and the assertion operators. A check
 plugin takes it with `import rt = require('@bangzi-dev/plugin-runtime')` in
 `plugin.ts`, and `bun run build` **inlines** it into `index.js`, so the published
 package is still the one self-contained file the sandbox loads. The runtime is
-private to this repository and is never published.
+private to this repository and is never published. The runtime source publishes
+named ESM exports (and declares `"sideEffects": false`), so Bun drops every
+helper a given plugin never calls — the check plugins' entries are 13–46%
+smaller than when the runtime was one indivisible CommonJS object. A plugin
+keeps writing static `rt.xxx` accesses, which Bun hoists onto the named bindings;
+a dynamic access (`rt[name]`, spreading `rt`) would pull the whole surface back
+in through a `__toCommonJS` shim, which the build audit rejects.
 
 | Group | Helpers |
 |---|---|
@@ -179,11 +185,14 @@ does not compare permissions.
 host's entry limit. That target and a CommonJS-shaped source are what keep the bundle
 plain code — `target: "bun"` injects `require`, `__dirname` and `__filename`, and the
 host's `require` is a stub that throws. For a `.ts` file, CommonJS-shaped means
-`export =` at the bottom and `import x = require(...)` for what it takes. Give a
-required file an ESM `export` and its namespace arrives as `({})`: bun hoists the
-functions and rewrites `rt.parseTarget(...)` to the hoisted binding, so the artifact
-often still runs, and it is a dynamic access (`rt[name]`, `Object.keys(rt)`) that
-pulls in `__toCommonJS` and its getters. The shim rule refuses that shape, and since
+`export =` at the bottom and `import x = require(...)` for what it takes — that
+is the shape of a plugin *entry* (and of what it takes in), never of the shared
+runtime. The runtime is the one deliberate exception: it publishes named ESM
+exports, and Bun hoists the functions and rewrites `rt.parseTarget(...)` to the
+hoisted binding, inlining only what the entry references and dropping the rest.
+It is a dynamic access (`rt[name]`, `Object.keys(rt)`) that pulls in
+`__toCommonJS` and its getters — never a static `rt.xxx` one. The shim rule
+refuses that shape, and since
 goja executes those helpers it reads as a statement about the source rather than a
 sandbox limit — `bun test`, which loads the built entry and calls it, is the proof the
 runtime came along. Minification stays off so a crash names the line it died on

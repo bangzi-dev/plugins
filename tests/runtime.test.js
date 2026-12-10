@@ -1,26 +1,29 @@
 'use strict';
 
 const { test, expect, describe } = require('bun:test');
-const fs = require('node:fs');
 const nodeCrypto = require('node:crypto');
 const path = require('node:path');
 
 const { createMockHost } = require('@bangzi-dev/devkit/mock-host');
+const { bundle } = require('../scripts/build.js');
 
 const RUNTIME_FILE = path.join(__dirname, '..', 'runtime', 'index.ts');
 
 // The runtime reaches for the injected `host` global, so it has to be evaluated
-// the way the sandbox evaluates it rather than required. Its source is TypeScript,
-// and the sandbox reads plain ES5, so the annotations come off first — the same
-// stripping `bun run build` performs on the way to a plugin's entry.
-function loadRuntime(host) {
-  const source = new Bun.Transpiler({ loader: 'ts' }).transformSync(fs.readFileSync(RUNTIME_FILE, 'utf8'));
+// the way the sandbox evaluates it rather than required: bundle it the same way
+// `bun run build` bundles a plugin entry (scripts/build.js `bundle()`), then run
+// the bundle text through the host's `module`/`exports`/`host` wrapper. Bundling
+// rather than transpiling the lone file is what a named-export runtime needs —
+// the entry form is what turns those exports into the CommonJS object the tests
+// read properties off.
+async function loadRuntime(host) {
+  const source = await bundle(RUNTIME_FILE);
   const scope = { exports: {} };
   new Function('module', 'exports', 'host', source)(scope, scope.exports, host);
   return scope.exports;
 }
 
-const rt = loadRuntime(createMockHost());
+const rt = await loadRuntime(createMockHost());
 
 function hex(bytes) {
   return Buffer.from(bytes).toString('hex');

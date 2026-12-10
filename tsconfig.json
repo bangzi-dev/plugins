@@ -11,9 +11,11 @@
     // no caller ever types is an error worth fixing at the source.
     "noImplicitAny": true,
     "target": "es2020",
-    // The entry the host loads is CommonJS, and so is every source here. Without
+    // The entry the host loads is CommonJS, and so is every plugin source. Without
     // this, `module` defaults to ESNext and TypeScript refuses `export =` — the
-    // one form that types a `require()` of the shared runtime.
+    // form every plugin entry ends with. The shared runtime is the exception: it
+    // publishes named ESM exports, which a plugin still takes through
+    // `import rt = require(...)` and reads statically.
     "module": "commonjs",
     // goja implements ES5 plus a few later builtins, and there is no DOM and no
     // Node. This line is what makes `fetch`, `setTimeout`, `TextEncoder` and
