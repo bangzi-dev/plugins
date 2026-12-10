@@ -16,7 +16,7 @@ const path = require('node:path');
 
 const { validateI18n } = require('./i18n');
 
-const HOST_API_VERSION = '1.2.0';
+const HOST_API_VERSION = '1.2.1';
 const KINDS = ['notifier', 'check', 'theme'];
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
 // The host serves manifest.icon, or a root icon.<ext> (legacy root logo.<ext>) when

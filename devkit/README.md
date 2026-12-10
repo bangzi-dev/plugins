@@ -205,7 +205,7 @@ It checks:
 - manifest field rules (`id`, `name`, `version`, `hostApiVersion`, `kind`,
   `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`,
   `icon`, `i18n`)
-- `hostApiVersion` accepts host API `1.1.0`
+- `hostApiVersion` accepts host API `1.2.1`
 - `package.json` version equals manifest version, official scope naming
 - zero runtime dependencies
 - the `files` whitelist (the four plugin files plus one icon, or theme assets)
