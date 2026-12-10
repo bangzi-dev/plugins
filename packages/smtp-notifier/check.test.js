@@ -124,10 +124,20 @@ describe('smtp-notifier', () => {
     expect(plugin.test(CONFIG).message).toBe('SMTP test email sent');
   });
 
-  test('refuses credentials over plaintext SMTP', () => {
-    const { plugin, capture } = setup();
+  test('refuses credentials over plaintext SMTP before connecting', () => {
+    const { host, plugin, capture } = setup();
     expect(() => plugin.notify({}, { ...CONFIG, security: 'none' })).toThrow(/authentication requires TLS/);
+    // Failing before the dial matters: on an implicit-TLS port a plaintext
+    // connect deadlocks against the server's TLS handshake until it times
+    // out, which looks to the operator like a hang instead of this error.
+    expect(host.mock.connections).toHaveLength(0);
     expect(capture.join('')).not.toContain('AUTH');
+  });
+
+  test('refuses a lone username or password before connecting', () => {
+    const { host, plugin } = setup();
+    expect(() => plugin.notify({}, { ...CONFIG, password: undefined })).toThrow(/username and password must both be provided/);
+    expect(host.mock.connections).toHaveLength(0);
   });
 
   test('validates the configured server and port', () => {
