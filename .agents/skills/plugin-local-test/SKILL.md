@@ -164,6 +164,13 @@ test instance). Also stop any vendored servers you started
 
 ## First-publish bootstrap for brand-new packages
 
+Name the package before you pack it: official ids are `<kind>-<slug>`
+(`notifier-<brand>`, `check-<target>`, `theme-<style>`), the directory,
+`manifest.id`, registry `id` and npm name `@bangzi-dev/plugin-<id>` are the
+same string, and `validate` plus the registry test enforce it in CI. The
+full naming convention (slug rules, display names) is in the README's
+Plugins section.
+
 A package npm has never seen cannot be given a trusted publisher (the
 npm settings page for it does not exist yet), so its first version is
 published **by hand** by a logged-in owner, then trusted publishing is

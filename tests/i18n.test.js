@@ -37,7 +37,7 @@ function documentFor(overrides) {
 
 function writePackage(dir, manifest) {
   const base = {
-    id: 'demo',
+    id: 'notifier-demo',
     name: 'Demo',
     version: '1.0.0',
     hostApiVersion: '^1.0.0',
@@ -49,7 +49,7 @@ function writePackage(dir, manifest) {
   };
   const files = {
     'package.json': {
-      name: '@bangzi-dev/plugin-demo',
+      name: '@bangzi-dev/plugin-notifier-demo',
       version: '1.0.0',
       files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
     },

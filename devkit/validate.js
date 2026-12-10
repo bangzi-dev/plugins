@@ -18,6 +18,12 @@ const { validateI18n } = require('./i18n');
 
 const HOST_API_VERSION = '1.3.0';
 const KINDS = ['notifier', 'check', 'theme'];
+// Official ids carry their kind as a prefix, so the three kinds read the
+// same way in a directory listing, a registry, an npm scope listing and a
+// publish tag: notifier-<brand>, check-<target>, theme-<style>. Before
+// this rule was enforced, notifiers used bare brand names while checks
+// and themes carried their kind, which read as three naming schemes.
+const KIND_PREFIXES = { notifier: 'notifier-', check: 'check-', theme: 'theme-' };
 const REQUIRED_PLUGIN_FILES = ['package.json', 'manifest.json', 'index.js', 'README.md'];
 // The host serves manifest.icon, or a root icon.<ext> (legacy root logo.<ext>) when
 // the manifest stays silent, so those are the only extra paths an icon may occupy.
@@ -339,6 +345,11 @@ function validateManifestShape(manifest, report) {
   if (typeof manifest.id === 'string' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.id)) {
     report.errors.push('manifest.id must be lowercase letters, digits and dashes');
   }
+  if (KINDS.indexOf(manifest.kind) >= 0 && typeof manifest.id === 'string' && manifest.id.indexOf(KIND_PREFIXES[manifest.kind]) !== 0) {
+    report.errors.push(
+      'manifest.id "' + manifest.id + '" must start with "' + KIND_PREFIXES[manifest.kind] + '" for kind "' + manifest.kind + '"'
+    );
+  }
   if (typeof manifest.version === 'string' && !parseSemver(manifest.version)) {
     report.errors.push('manifest.version "' + manifest.version + '" is not a semantic version');
   }
@@ -413,7 +424,10 @@ function validateDir(dir) {
   }
   if (typeof pkg.name !== 'string' || pkg.name === '') {
     report.errors.push('package.json name must be a non-empty string');
-  } else if (pkg.name.indexOf('@bangzi-dev/plugin-') === 0 && pkg.name.slice('@bangzi-dev/plugin-'.length) !== manifest.id) {
+  } else if (pkg.name.indexOf('@bangzi-dev/') === 0 && pkg.name !== '@bangzi-dev/plugin-' + manifest.id) {
+    // The office scope is reserved for official packages, so anything in
+    // it must follow the plugin-<id> shape exactly; a community package
+    // under its author's own scope is free to name itself.
     report.errors.push('package.json name "' + pkg.name + '" must be @bangzi-dev/plugin-' + manifest.id);
   }
 
@@ -550,6 +564,7 @@ function main(argv) {
 
 module.exports = {
   validateDir,
+  KIND_PREFIXES,
   satisfies,
   coversEntry,
   extractHosts,

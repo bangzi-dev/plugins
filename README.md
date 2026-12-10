@@ -53,8 +53,23 @@ Official ids carry their kind as a prefix — `notifier-<brand>`,
 `check-<target>`, `theme-<style>` — and the directory, `manifest.id` and the
 npm name (`@bangzi-dev/plugin-<id>`) are the same string. The brand part is
 the service's official name lowercased with spaces and camelCase removed
-(`notifier-serverchan`, `notifier-pagerduty`); a generic protocol with no
-brand takes the protocol as the brand part (`notifier-smtp`).
+(`notifier-serverchan`, `notifier-pagerduty`); a platform brand with several
+channels appends the channel (`notifier-aliyun-sms`), and a generic protocol
+with no brand takes the protocol as the brand part (`notifier-smtp`). Ids
+are lowercase kebab-case, globally unique across kinds, and never carry an
+author, `bangzi` or a version. `validate` and the registry tests enforce
+the prefix and the official npm name in CI, so a misnamed package fails
+before it can be tagged. Community entries use the same id shape; only
+their npm name is free to be whatever their author owns.
+
+The display name is a separate, user-facing string: `manifest.name` (and its
+`i18n` mirrors) is `<Brand> <function>`, with the function word taken from
+the mechanism — `Push` for app-push services, `Bot` for bot APIs, `Group
+Robot` for group robots, `Webhook` for incoming webhooks, `Email` or `SMS`
+for mail/SMS channels. The brand keeps its official capitalisation
+(`PagerDuty`, `ServerChan`; `ntfy` is lowercase by its own styling), and a
+Chinese name keeps a foreign brand in Latin with the function translated
+(`Bark 推送`) or a domestic brand in full (`钉钉群机器人`).
 
 ## Themes
 
@@ -364,7 +379,7 @@ entries nobody can tell apart is a coin flip handed to whoever is installing.
 
    ```json
    {
-     "id": "my-plugin",
+     "id": "notifier-my-plugin",
      "name": "My Plugin",
      "version": "1.0.0",
      "description": "One sentence.",
@@ -381,7 +396,7 @@ entries nobody can tell apart is a coin flip handed to whoever is installing.
    then appears in the marketplace, clearly marked as community-maintained and
    not reviewed by the Bangzi team.
 
-A `source: "community"` entry may add `"icon": "packages/my-plugin/icon.svg"`,
+A `source: "community"` entry may add `"icon": "packages/notifier-my-plugin/icon.svg"`,
 but the image itself has to be committed to this repository: the console only
 loads a market icon from the origin that served `registry.json`, so a link to
 your own repository would be refused. It may also add `"i18n"` with the same shape

@@ -33,6 +33,21 @@ description table is a minor, a wire-format fix is a patch, anything that needs
 a newer host API is major. `hostApiVersion` does not move for label-only work: a
 localized string is not a capability.
 
+## Naming
+
+An official package's id is `<kind>-<slug>` (`notifier-<brand>`,
+`check-<target>`, `theme-<style>`), and one string serves as the directory
+under `packages/`, `manifest.id`, the registry `id` and the npm name
+`@bangzi-dev/plugin-<id>`. The slug is the service's official name
+lowercased with spaces and camelCase removed; a platform brand appends its
+channel (`notifier-aliyun-sms`), a brandless protocol lends its name
+(`notifier-smtp`). No author, version or `bangzi` in the id. `validate` and
+`tests/registry.test.js` enforce the prefix and the official npm name in CI
+— fix a naming failure before tagging, because renaming after publish means
+a new npm name and unpublishing the old one. The full convention, including
+the display-name (`manifest.name`) shapes, is in the README's Plugins
+section.
+
 ## Gates
 
 From the repository root, all of them, before any tag exists:

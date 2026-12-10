@@ -216,6 +216,11 @@ It checks:
   `icon`, `i18n`)
 - `hostApiVersion` accepts host API `1.3.0`
 - `package.json` version equals manifest version, official scope naming
+  (`@bangzi-dev/plugin-<id>` exactly — any other `@bangzi-dev/*` name is
+  rejected, while a community package under its author's own scope may
+  name itself freely)
+- `manifest.id` carries its kind as a prefix (`notifier-` / `check-` /
+  `theme-`), in lowercase kebab-case
 - zero runtime dependencies
 - the `files` whitelist (the four plugin files plus one icon, or theme assets)
 - a declared `manifest.icon` names an image that stays inside the package, exists
