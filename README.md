@@ -24,6 +24,7 @@ channel nobody shipped, and
 | id | kind | what it does |
 |---|---|---|
 | [bark](packages/bark) | notifier | Bark iOS push, the official server or a self-hosted one |
+| [aliyun-sms](packages/aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
 | [telegram](packages/telegram) | notifier | Telegram Bot API `sendMessage` |
 | [resend](packages/resend) | notifier | Email through the Resend API |
 | [dingtalk](packages/dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |

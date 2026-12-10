@@ -3,6 +3,52 @@
   "updatedAt": "2026-12-10T00:00:00.000Z",
   "plugins": [
     {
+      "id": "aliyun-sms",
+      "name": "Aliyun SMS",
+      "version": "1.0.0",
+      "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
+      "i18n": {
+        "zh": {
+          "name": "阿里云短信",
+          "description": "通过阿里云短信（SendSms）以 HMAC-SHA1 签名把可用性告警发送为短信",
+          "config": {
+            "accessKeyId": {
+              "title": "访问密钥 ID",
+              "description": "阿里云访问密钥的 AccessKey ID"
+            },
+            "accessKeySecret": {
+              "title": "访问密钥 Secret",
+              "description": "与 AccessKey ID 配对的访问密钥，用于请求签名"
+            },
+            "signName": {
+              "title": "短信签名",
+              "description": "在阿里云短信控制台审核通过的签名名称，如“Bangzi监控”"
+            },
+            "templateCode": {
+              "title": "模板 CODE",
+              "description": "包含 ${name}、${status}、${url} 变量的模板 CODE，例如 SMS_123456789"
+            },
+            "phoneNumbers": {
+              "title": "接收手机号",
+              "description": "以逗号分隔的接收手机号"
+            },
+            "region": {
+              "title": "区域 ID",
+              "description": "阿里云区域 ID，默认 cn-hangzhou"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-aliyun-sms",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:566d945f69f92178b963e65580a8cee89d5037490c6eab91a3570c026fa82097",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/aliyun-sms",
+      "icon": "packages/aliyun-sms/icon.svg"
+    },
+    {
       "id": "bark",
       "name": "Bark Push",
       "version": "1.1.0",

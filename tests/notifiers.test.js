@@ -425,3 +425,56 @@ describe('pagerduty', () => {
     expect(body.dedup_key).toBe('bangzi:test');
   });
 });
+
+describe('aliyun-sms', () => {
+  const CONFIG = {
+    accessKeyId: 'LTAI123',
+    accessKeySecret: 'secretvalue',
+    signName: 'Bangzi监控',
+    templateCode: 'SMS_123456789',
+    phoneNumbers: '13800000000, 13900000000',
+  };
+  const enc = (s) => encodeURIComponent(s).replace(/!/g, '%21').replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\*/g, '%2A');
+
+  test('signs the request the way Aliyun verifies it', () => {
+    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK","Message":"OK","RequestId":"r1"}'));
+    const result = plugin.notify(EVENT, CONFIG);
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.method).toBe('POST');
+    const url = new URL(req.url);
+    expect(url.origin + url.pathname).toBe('https://dysmsapi.aliyuncs.com/');
+    const params = Object.fromEntries(url.searchParams.entries());
+    expect(params.Action).toBe('SendSms');
+    expect(params.PhoneNumbers).toBe('13800000000,13900000000');
+    expect(params.SignName).toBe('Bangzi监控');
+    expect(params.TemplateCode).toBe('SMS_123456789');
+    expect(params.Timestamp).toBe('2023-11-14T22:13:20Z');
+    expect(params.SignatureNonce).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.parse(params.TemplateParam)).toEqual({ name: 'API', status: '故障', url: 'https://api.example.com' });
+
+    const signed = Object.keys(params).filter((k) => k !== 'Signature').sort();
+    const canonical = signed.map((k) => enc(k) + '=' + enc(params[k])).join('&');
+    const expected = nodeCrypto.createHmac('sha1', 'secretvalue&').update('POST&%2F&' + enc(canonical)).digest('base64');
+    expect(params.Signature).toBe(expected);
+  });
+
+  test('recovered alerts use the recovery status word', () => {
+    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    plugin.notify(Object.assign({}, EVENT, { type: 'up' }), CONFIG);
+    const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
+    expect(JSON.parse(params.TemplateParam).status).toBe('恢复');
+  });
+
+  test('a non-OK Code throws with Aliyun message', () => {
+    const { plugin } = setup('aliyun-sms', ok('{"Code":"isv.BUSINESS_LIMIT_CONTROL","Message":"Business limit control"}'));
+    expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/Business limit control \(Code isv\.BUSINESS_LIMIT_CONTROL\)/);
+  });
+
+  test('missing recipients throw before any call', () => {
+    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    expect(() => plugin.notify(EVENT, Object.assign({}, CONFIG, { phoneNumbers: ' , ' }))).toThrow(/at least one phone number/);
+    expect(host.mock.requests.length).toBe(0);
+  });
+});

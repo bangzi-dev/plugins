@@ -1,0 +1,32 @@
+{
+  "name": "@bangzi-dev/plugin-aliyun-sms",
+  "version": "1.0.0",
+  "description": "Bangzi notifier plugin for Alibaba Cloud SMS",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/aliyun-sms"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/aliyun-sms",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "aliyun",
+    "alibaba-cloud",
+    "sms"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md",
+    "icon.svg"
+  ]
+}
