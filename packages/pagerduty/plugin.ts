@@ -150,7 +150,14 @@ function send(event: BangziEvent, config: PagerDutyConfig): { ok: boolean } {
   try {
     result = JSON.parse(response.body);
   } catch (err) {
-    throw new Error('pagerduty: unexpected response (HTTP ' + response.status + '): ' + response.body);
+    // PagerDuty answers some rejections (e.g. a malformed routing key) in
+    // plain text instead of the usual JSON errors object — verified live:
+    // a fake key gets `400 Invalid routing key`.
+    const detail = response.body.trim();
+    if (response.status >= 200 && response.status <= 299) {
+      throw new Error('pagerduty: unexpected response (HTTP ' + response.status + '): ' + response.body);
+    }
+    throw new Error('pagerduty: ' + (detail || 'unknown error') + ' (HTTP ' + response.status + ')');
   }
   if (response.status < 200 || response.status > 299 || result.status !== 'success') {
     const detail = (result.errors && result.errors.length ? result.errors.join('; ') : '') || result.message || 'unknown error';

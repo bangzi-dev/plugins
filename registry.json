@@ -324,7 +324,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:38a5187746c11a9d7a880d60fbaf02686c21d8874ff81adbfdbddb1c055504c2",
+      "integrity": "sha256:e310ebb5f36a9bcf3b6c26f3d61383204881aa122c2101e8a24057ca7bf0b7a6",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pagerduty",
       "icon": "packages/pagerduty/icon.svg"
     },

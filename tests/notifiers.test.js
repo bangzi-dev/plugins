@@ -575,6 +575,13 @@ describe('pagerduty', () => {
     expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/payload\.summary/);
   });
 
+  test('a plain-text rejection (malformed routing key) is quoted, not "unexpected"', () => {
+    const { plugin } = setup('pagerduty', {
+      http: { responses: [{ status: 400, body: 'Invalid routing key' }] },
+    });
+    expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/pagerduty: Invalid routing key \(HTTP 400\)/);
+  });
+
   test('test() sends a change event to the change endpoint, not an incident', () => {
     const { host, plugin } = setup('pagerduty', ACCEPTED);
     const result = plugin.test({ integrationKey: 'KEY123' });
