@@ -38,7 +38,23 @@ function command(conn: HostNetConnection, text: string, accepted: number[]): str
   return expect(conn, accepted);
 }
 
-function b64(text: string): string { return host.crypto.base64encode(text); }
+function utf8Bytes(text: string): string {
+  let bytes = '';
+  for (let i = 0; i < text.length; i++) {
+    let point = text.charCodeAt(i);
+    if (point >= 0xd800 && point <= 0xdbff && i + 1 < text.length) {
+      const low = text.charCodeAt(i + 1);
+      if (low >= 0xdc00 && low <= 0xdfff) { point = 0x10000 + ((point - 0xd800) << 10) + low - 0xdc00; i++; }
+    }
+    if (point < 0x80) bytes += String.fromCharCode(point);
+    else if (point < 0x800) bytes += String.fromCharCode(0xc0 | point >> 6, 0x80 | point & 0x3f);
+    else if (point < 0x10000) bytes += String.fromCharCode(0xe0 | point >> 12, 0x80 | point >> 6 & 0x3f, 0x80 | point & 0x3f);
+    else bytes += String.fromCharCode(0xf0 | point >> 18, 0x80 | point >> 12 & 0x3f, 0x80 | point >> 6 & 0x3f, 0x80 | point & 0x3f);
+  }
+  return bytes;
+}
+
+function b64(text: string): string { return host.crypto.base64encode(utf8Bytes(text)); }
 
 function render(event: BangziEvent): { subject: string; body: string } {
   const monitor = event.monitor || {};
@@ -46,7 +62,7 @@ function render(event: BangziEvent): { subject: string; body: string } {
   const subject = event.type === 'down' ? '[Bangzi] DOWN: ' + (monitor.name || 'monitor') : event.type === 'test' ? '[Bangzi] Test notification' : '[Bangzi] RECOVERED: ' + (monitor.name || 'monitor');
   const lines = ['Event: ' + event.type, 'Monitor: ' + (monitor.name || ''), 'URL: ' + (monitor.url || ''), 'Status: ' + (check.status || ''), 'Error: ' + (check.error || ''), 'Time: ' + (event.occurredAt || '')];
   if (event.probe) lines.push('Probe: ' + event.probe);
-  return { subject, body: event.type === 'test' ? 'SMTP test notification from Bangzi.' : lines.join('\r\n') };
+  return { subject: event.type === 'test' ? 'Bangzi 测试通知' : subject, body: event.type === 'test' ? '这是一封 SMTP 测试邮件。' : lines.join('\r\n') };
 }
 
 function send(config: Config, event: BangziEvent): void {

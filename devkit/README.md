@@ -163,7 +163,7 @@ global the sandbox injects — the same two rules an entry source follows.
 That puts conditions on the manifest: anything digesting needs `crypto`, the
 reader needs `net`, and a helper is only as available as the host that added it —
 `host.crypto.randomBytes` came in 1.1, `host.crypto.rsaEncrypt` and
-`conn.startTls` in 1.2. A package states a range, not a floor it can rely on:
+`conn.startTls` in 1.2, and `endpointFields` in 1.3. A package states a range, not a floor it can rely on:
 `check-mysql` keeps `^1.0.0` and asks for `startTls` and `rsaEncrypt` at the call
 site, so an operator on an older host still gets the handshake check and an
 actionable message instead of a plugin that refuses to load. `bun run
@@ -205,7 +205,7 @@ It checks:
 - manifest field rules (`id`, `name`, `version`, `hostApiVersion`, `kind`,
   `description`, `entry`, `permissions.network`, `configSchema`, `timeoutMs`,
   `icon`, `i18n`)
-- `hostApiVersion` accepts host API `1.1.0`
+- `hostApiVersion` accepts host API `1.3.0`
 - `package.json` version equals manifest version, official scope naming
 - zero runtime dependencies
 - the `files` whitelist (the four plugin files plus one icon, or theme assets)
