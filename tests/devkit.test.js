@@ -15,12 +15,12 @@ function writePlugin(dir, overrides) {
   const files = Object.assign(
     {
       'package.json': {
-        name: '@bangzi-dev/plugin-demo',
+        name: '@bangzi-dev/plugin-notifier-demo',
         version: '1.0.0',
         files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
       },
       'manifest.json': {
-        id: 'demo',
+        id: 'notifier-demo',
         name: 'Demo',
         version: '1.0.0',
         hostApiVersion: '^1.0.0',
@@ -63,11 +63,71 @@ describe('devkit validate', () => {
     expect(report.errors).toEqual([]);
   });
 
+  test('an id without its kind prefix is rejected', () => {
+    const manifest = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      hostApiVersion: '^1.0.0',
+      kind: 'notifier',
+      description: 'demo plugin',
+      entry: 'index.js',
+      permissions: { network: ['api.example.com'] },
+      configSchema: { type: 'object', properties: { token: { type: 'string' } } },
+    };
+    const bare = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': {
+          name: '@bangzi-dev/plugin-demo',
+          version: '1.0.0',
+          files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
+        },
+        'manifest.json': manifest,
+      })
+    );
+    expect(bare.errors.join(' ')).toMatch(/manifest\.id "demo" must start with "notifier-" for kind "notifier"/);
+
+    const wrongKind = validateDir(
+      writePlugin(tempDir(), {
+        'manifest.json': Object.assign({}, manifest, { id: 'notifier-redis', kind: 'check' }),
+      })
+    );
+    expect(wrongKind.errors.join(' ')).toMatch(/manifest\.id "notifier-redis" must start with "check-" for kind "check"/);
+  });
+
+  test('an official-scope name must be exactly plugin-<id>, a community scope is free', () => {
+    const files = ['package.json', 'manifest.json', 'index.js', 'README.md'];
+    const official = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': { name: '@bangzi-dev/notifier-demo', version: '1.0.0', files },
+      })
+    );
+    expect(official.errors.join(' ')).toMatch(/package\.json name "@bangzi-dev\/notifier-demo" must be @bangzi-dev\/plugin-notifier-demo/);
+
+    const community = validateDir(
+      writePlugin(tempDir(), {
+        'package.json': { name: 'your-scope/bangzi-plugin-mine', version: '1.0.0', files },
+        'manifest.json': {
+          id: 'notifier-mine',
+          name: 'Mine',
+          version: '1.0.0',
+          hostApiVersion: '^1.0.0',
+          kind: 'notifier',
+          description: 'community demo plugin',
+          entry: 'index.js',
+          permissions: { network: ['api.example.com'] },
+          configSchema: { type: 'object', properties: { token: { type: 'string' } } },
+        },
+      })
+    );
+    expect(community.errors).toEqual([]);
+  });
+
   test('runtime dependencies are rejected', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.0',
           dependencies: { axios: '^1.0.0' },
           files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
@@ -81,7 +141,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.0',
           files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'lib.js'],
         },
@@ -94,7 +154,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.0',
           files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'logo.svg'],
         },
@@ -109,7 +169,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.0',
           files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'logo.svg'],
         },
@@ -122,7 +182,7 @@ describe('devkit validate', () => {
 
   test('a declared icon must ship in the package and in the files whitelist', () => {
     const withIcon = {
-      id: 'demo',
+      id: 'notifier-demo',
       name: 'Demo',
       version: '1.0.0',
       hostApiVersion: '^1.0.0',
@@ -137,7 +197,7 @@ describe('devkit validate', () => {
     const missing = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.0',
           files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
         },
@@ -149,7 +209,7 @@ describe('devkit validate', () => {
 
     const packed = writePlugin(tempDir(), {
       'package.json': {
-        name: '@bangzi-dev/plugin-demo',
+        name: '@bangzi-dev/plugin-notifier-demo',
         version: '1.0.0',
         files: ['package.json', 'manifest.json', 'index.js', 'README.md', 'assets/icon.png'],
       },
@@ -164,7 +224,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'manifest.json': {
-          id: 'demo',
+          id: 'notifier-demo',
           name: 'Demo',
           version: '1.0.0',
           hostApiVersion: '^1.0.0',
@@ -213,7 +273,7 @@ describe('devkit validate', () => {
     "module.exports = { notify: function (e, c) { var conn = host.net.connect({ host: c.host, port: c.port }); conn.close(); return { ok: true }; }, test: function (c) { return { ok: true }; } };";
   function endpointManifest(permissions, configSchema) {
     return {
-      id: 'demo', name: 'Demo', version: '1.0.0', hostApiVersion: '^1.3.0', kind: 'notifier', description: 'demo plugin', entry: 'index.js',
+      id: 'notifier-demo', name: 'Demo', version: '1.0.0', hostApiVersion: '^1.3.0', kind: 'notifier', description: 'demo plugin', entry: 'index.js',
       permissions,
       configSchema,
     };
@@ -357,7 +417,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'package.json': {
-          name: '@bangzi-dev/plugin-demo',
+          name: '@bangzi-dev/plugin-notifier-demo',
           version: '1.0.1',
           files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
         },
@@ -370,7 +430,7 @@ describe('devkit validate', () => {
     const report = validateDir(
       writePlugin(tempDir(), {
         'manifest.json': {
-          id: 'demo',
+          id: 'notifier-demo',
           name: 'Demo',
           version: '1.0.0',
           hostApiVersion: '^2.0.0',

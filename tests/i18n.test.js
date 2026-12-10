@@ -37,7 +37,7 @@ function documentFor(overrides) {
 
 function writePackage(dir, manifest) {
   const base = {
-    id: 'demo',
+    id: 'notifier-demo',
     name: 'Demo',
     version: '1.0.0',
     hostApiVersion: '^1.0.0',
@@ -49,7 +49,7 @@ function writePackage(dir, manifest) {
   };
   const files = {
     'package.json': {
-      name: '@bangzi-dev/plugin-demo',
+      name: '@bangzi-dev/plugin-notifier-demo',
       version: '1.0.0',
       files: ['package.json', 'manifest.json', 'index.js', 'README.md'],
     },
@@ -97,7 +97,7 @@ describe('i18n lookup', () => {
   });
 
   test('localize overlays the fields a reader asked for and nothing else', () => {
-    const manifest = manifestFor('dingtalk');
+    const manifest = manifestFor('notifier-dingtalk');
     const zh = localize(manifest, 'zh');
     expect(zh.name).toBe(manifest.i18n.zh.name);
     expect(zh.configSchema.properties.accessToken.title).toBe(manifest.i18n.zh.config.accessToken.title);
@@ -110,7 +110,7 @@ describe('i18n lookup', () => {
   });
 
   test('localize returns the document itself when no locale applies', () => {
-    const manifest = manifestFor('bark');
+    const manifest = manifestFor('notifier-bark');
     expect(localize(manifest, 'de')).toBe(manifest);
     expect(localize({ name: 'Plain' }, 'zh')).toEqual({ name: 'Plain' });
   });

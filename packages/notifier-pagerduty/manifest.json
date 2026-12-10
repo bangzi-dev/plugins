@@ -1,0 +1,51 @@
+{
+  "id": "notifier-pagerduty",
+  "name": "PagerDuty",
+  "version": "1.0.1",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
+  "i18n": {
+    "zh": {
+      "name": "PagerDuty 值班通知",
+      "description": "通过 Events API v2 把可用性告警创建和解决为 PagerDuty 事件",
+      "config": {
+        "integrationKey": {
+          "title": "集成密钥",
+          "description": "PagerDuty 服务上 Events API v2 集成的 Integration Key（routing key）"
+        },
+        "severity": {
+          "title": "严重级别",
+          "description": "故障触发事件的严重级别；恢复事件会关闭同一事件"
+        }
+      }
+    }
+  },
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pagerduty",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["events.pagerduty.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["integrationKey"],
+    "properties": {
+      "integrationKey": {
+        "type": "string",
+        "title": "Integration key",
+        "format": "password",
+        "description": "The routing key of an Events API v2 integration on a PagerDuty service"
+      },
+      "severity": {
+        "type": "string",
+        "title": "Severity",
+        "enum": ["critical", "error", "warning", "info"],
+        "default": "critical",
+        "description": "Severity of the incident a down alert triggers; the recovered alert resolves the same incident"
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

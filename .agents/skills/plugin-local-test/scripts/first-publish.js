@@ -27,11 +27,11 @@
 //   NPM_OTP=123456 bun .agents/skills/plugin-local-test/scripts/first-publish.js --publish [id ...]
 //   bun .agents/skills/plugin-local-test/scripts/first-publish.js --pin [id ...]
 //
-// Defaults cover the packages that have never been on npm as of this
-// writing. Pass ids to publish a subset — a smaller batch is the easy
-// way to stay inside one OTP window. Publishing uses the official
-// registry explicitly: a mirror-configured .npmrc cannot publish to
-// registry.npmjs.org, and its trust endpoints 404.
+// Defaults cover the renamed notifiers, which have never been on npm
+// under their notifier-* names. Pass ids to publish a subset — a smaller
+// batch is the easy way to stay inside one OTP window. Publishing uses
+// the official registry explicitly: a mirror-configured .npmrc cannot
+// publish to registry.npmjs.org, and its trust endpoints 404.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,13 +39,20 @@ const { spawnSync } = require('node:child_process');
 
 const REGISTRY = 'https://registry.npmjs.org';
 const DEFAULT_IDS = [
-  'discord',
-  'slack',
-  'pagerduty',
-  'aliyun-sms',
-  'ntfy',
-  'pushover',
-  'smtp-notifier',
+  'notifier-aliyun-sms',
+  'notifier-bark',
+  'notifier-dingtalk',
+  'notifier-discord',
+  'notifier-feishu',
+  'notifier-ntfy',
+  'notifier-pagerduty',
+  'notifier-pushover',
+  'notifier-resend',
+  'notifier-serverchan',
+  'notifier-slack',
+  'notifier-smtp',
+  'notifier-telegram',
+  'notifier-wecom',
 ];
 
 function findRoot() {

@@ -33,9 +33,9 @@ function request(host) {
   return host.mock.requests[0];
 }
 
-describe('dingtalk', () => {
+describe('notifier-dingtalk', () => {
   test('signing mode signs the URL and posts markdown', () => {
-    const { host, plugin } = setup('dingtalk', ok('{"errcode":0,"errmsg":"ok"}'));
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0,"errmsg":"ok"}'));
     const result = plugin.notify(EVENT, { accessToken: 'TOKEN', secret: 'SEC', atMobiles: ['13800000000'] });
     expect(result).toEqual({ ok: true });
 
@@ -65,7 +65,7 @@ describe('dingtalk', () => {
   });
 
   test('keyword mode sends no signature and prefixes the keyword', () => {
-    const { host, plugin } = setup('dingtalk', ok('{"errcode":0}'));
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
     plugin.notify(EVENT, { accessToken: 'TOKEN', keyword: '监控' });
 
     const req = request(host);
@@ -77,12 +77,12 @@ describe('dingtalk', () => {
   });
 
   test('a DingTalk error code throws', () => {
-    const { plugin } = setup('dingtalk', ok('{"errcode":310000,"errmsg":"keywords not found"}'));
+    const { plugin } = setup('notifier-dingtalk', ok('{"errcode":310000,"errmsg":"keywords not found"}'));
     expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN' })).toThrow(/keywords not found/);
   });
 
   test('test() sends a test message', () => {
-    const { host, plugin } = setup('dingtalk', ok('{"errcode":0}'));
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
     const result = plugin.test({ accessToken: 'TOKEN' });
     expect(result.ok).toBe(true);
     expect(typeof result.message).toBe('string');
@@ -90,14 +90,14 @@ describe('dingtalk', () => {
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('dingtalk', { network: ['example.com'], http: { responses: [{ status: 200, body: '{}' }] } });
+    const { plugin } = setup('notifier-dingtalk', { network: ['example.com'], http: { responses: [{ status: 200, body: '{}' }] } });
     expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN' })).toThrow(/permissions.network/);
   });
 });
 
-describe('feishu', () => {
+describe('notifier-feishu', () => {
   test('signature and text payload', () => {
-    const { host, plugin } = setup('feishu', ok('{"code":0,"msg":"success"}'));
+    const { host, plugin } = setup('notifier-feishu', ok('{"code":0,"msg":"success"}'));
     plugin.notify(EVENT, { token: 'HOOKTOKEN', secret: 'SEC' });
 
     const req = request(host);
@@ -111,19 +111,19 @@ describe('feishu', () => {
   });
 
   test('the legacy StatusCode response is accepted', () => {
-    const { plugin } = setup('feishu', ok('{"StatusCode":0,"StatusMessage":"success"}'));
+    const { plugin } = setup('notifier-feishu', ok('{"StatusCode":0,"StatusMessage":"success"}'));
     expect(plugin.notify(EVENT, { token: 'HOOKTOKEN' })).toEqual({ ok: true });
   });
 
   test('a non-zero code throws', () => {
-    const { plugin } = setup('feishu', ok('{"code":19021,"msg":"sign match fail"}'));
+    const { plugin } = setup('notifier-feishu', ok('{"code":19021,"msg":"sign match fail"}'));
     expect(() => plugin.notify(EVENT, { token: 'HOOKTOKEN', secret: 'SEC' })).toThrow(/sign match fail/);
   });
 });
 
-describe('wecom', () => {
+describe('notifier-wecom', () => {
   test('markdown payload by default', () => {
-    const { host, plugin } = setup('wecom', ok('{"errcode":0,"errmsg":"ok"}'));
+    const { host, plugin } = setup('notifier-wecom', ok('{"errcode":0,"errmsg":"ok"}'));
     plugin.notify(EVENT, { key: 'KEY' });
 
     const req = request(host);
@@ -134,7 +134,7 @@ describe('wecom', () => {
   });
 
   test('text mode carries the mention list', () => {
-    const { host, plugin } = setup('wecom', ok('{"errcode":0}'));
+    const { host, plugin } = setup('notifier-wecom', ok('{"errcode":0}'));
     plugin.notify(EVENT, { key: 'KEY', messageType: 'text', mentionedMobiles: ['13800000000'] });
 
     const body = JSON.parse(request(host).body);
@@ -143,20 +143,20 @@ describe('wecom', () => {
   });
 
   test('markdown mode renders mentions as text', () => {
-    const { host, plugin } = setup('wecom', ok('{"errcode":0}'));
+    const { host, plugin } = setup('notifier-wecom', ok('{"errcode":0}'));
     plugin.notify(EVENT, { key: 'KEY', mentionedMobiles: ['13800000000'] });
     expect(JSON.parse(request(host).body).markdown.content).toContain('@13800000000');
   });
 
   test('a non-zero errcode throws', () => {
-    const { plugin } = setup('wecom', ok('{"errcode":93000,"errmsg":"invalid webhook url"}'));
+    const { plugin } = setup('notifier-wecom', ok('{"errcode":93000,"errmsg":"invalid webhook url"}'));
     expect(() => plugin.notify(EVENT, { key: 'KEY' })).toThrow(/invalid webhook url/);
   });
 });
 
-describe('serverchan', () => {
+describe('notifier-serverchan', () => {
   test('posts title and desp to the SendKey endpoint', () => {
-    const { host, plugin } = setup('serverchan', ok('{"code":0,"message":""}'));
+    const { host, plugin } = setup('notifier-serverchan', ok('{"code":0,"message":""}'));
     plugin.notify(EVENT, { sendKey: 'SCT123' });
 
     const req = request(host);
@@ -168,14 +168,14 @@ describe('serverchan', () => {
   });
 
   test('a non-zero code throws', () => {
-    const { plugin } = setup('serverchan', ok('{"code":40001,"message":"bad pushkey"}'));
+    const { plugin } = setup('notifier-serverchan', ok('{"code":40001,"message":"bad pushkey"}'));
     expect(() => plugin.notify(EVENT, { sendKey: 'SCT123' })).toThrow(/bad pushkey/);
   });
 });
 
-describe('bark', () => {
+describe('notifier-bark', () => {
   test('pushes to the default server', () => {
-    const { host, plugin } = setup('bark', ok('{"code":200,"message":"success"}'));
+    const { host, plugin } = setup('notifier-bark', ok('{"code":200,"message":"success"}'));
     plugin.notify(EVENT, { deviceKey: 'DEVKEY', group: 'ops' });
 
     const req = request(host);
@@ -188,22 +188,22 @@ describe('bark', () => {
   });
 
   test('a self-hosted server on another domain is refused', () => {
-    const { plugin } = setup('bark', ok('{"code":200}'));
+    const { plugin } = setup('notifier-bark', ok('{"code":200}'));
     expect(() => plugin.notify(EVENT, { deviceKey: 'DEVKEY', server: 'https://bark.example.com' })).toThrow(
       /outside the plugin network permissions/
     );
   });
 
   test('a *.day.app host is accepted', () => {
-    const { host, plugin } = setup('bark', ok('{"code":200}'));
+    const { host, plugin } = setup('notifier-bark', ok('{"code":200}'));
     plugin.notify(EVENT, { deviceKey: 'DEVKEY', server: 'https://push.day.app/' });
     expect(request(host).url).toBe('https://push.day.app/push');
   });
 });
 
-describe('telegram', () => {
+describe('notifier-telegram', () => {
   test('numeric chat ids are sent as numbers', () => {
-    const { host, plugin } = setup('telegram', ok('{"ok":true,"result":{"message_id":1}}'));
+    const { host, plugin } = setup('notifier-telegram', ok('{"ok":true,"result":{"message_id":1}}'));
     plugin.notify(EVENT, { botToken: '123456:ABC-DEF', chatId: '-1001234567890' });
 
     const req = request(host);
@@ -215,7 +215,7 @@ describe('telegram', () => {
   });
 
   test('parse mode and @username chat ids', () => {
-    const { host, plugin } = setup('telegram', ok('{"ok":true}'));
+    const { host, plugin } = setup('notifier-telegram', ok('{"ok":true}'));
     plugin.notify(EVENT, { botToken: 'T', chatId: '@bangzi_status', parseMode: 'Markdown' });
     const body = JSON.parse(request(host).body);
     expect(body.chat_id).toBe('@bangzi_status');
@@ -223,16 +223,16 @@ describe('telegram', () => {
   });
 
   test('a Telegram error throws', () => {
-    const { plugin } = setup('telegram', {
+    const { plugin } = setup('notifier-telegram', {
       http: { responses: [{ status: 400, body: '{"ok":false,"description":"chat not found"}' }] },
     });
     expect(() => plugin.notify(EVENT, { botToken: 'T', chatId: '1' })).toThrow(/chat not found/);
   });
 });
 
-describe('resend', () => {
+describe('notifier-resend', () => {
   test('posts a Resend-shaped body with a bearer token', () => {
-    const { host, plugin } = setup('resend', { http: { responses: [{ status: 200, body: '{"id":"abc"}' }] } });
+    const { host, plugin } = setup('notifier-resend', { http: { responses: [{ status: 200, body: '{"id":"abc"}' }] } });
     plugin.notify(EVENT, {
       apiKey: 're_123',
       from: 'Bangzi <alerts@example.com>',
@@ -252,14 +252,14 @@ describe('resend', () => {
   });
 
   test('an endpoint outside the whitelist is refused', () => {
-    const { plugin } = setup('resend', { http: { responses: [{ status: 200, body: '{}' }] } });
+    const { plugin } = setup('notifier-resend', { http: { responses: [{ status: 200, body: '{}' }] } });
     expect(() =>
       plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com', endpoint: 'https://api.example.com/emails' })
     ).toThrow(/outside the plugin network permissions/);
   });
 
   test('a non-2xx response throws', () => {
-    const { plugin } = setup('resend', {
+    const { plugin } = setup('notifier-resend', {
       http: { responses: [{ status: 422, body: '{"message":"from domain not verified"}' }] },
     });
     expect(() => plugin.notify(EVENT, { apiKey: 'k', from: 'a@example.com', to: 'b@example.com' })).toThrow(
@@ -268,11 +268,11 @@ describe('resend', () => {
   });
 });
 
-describe('discord', () => {
+describe('notifier-discord', () => {
   const HOOK = 'https://discord.com/api/webhooks/123456789/abcDEF_token-1';
 
   test('posts a coloured embed to the webhook URL', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     const result = plugin.notify(EVENT, { webhookUrl: HOOK });
     expect(result).toEqual({ ok: true });
 
@@ -291,7 +291,7 @@ describe('discord', () => {
   });
 
   test('recovered embeds are green and overrides ride along', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     plugin.notify(Object.assign({}, EVENT, { type: 'up' }), {
       webhookUrl: HOOK + '?wait=true',
       username: 'Bangzi Alerts',
@@ -307,27 +307,27 @@ describe('discord', () => {
   });
 
   test('a Discord error body throws with its message and code', () => {
-    const { plugin } = setup('discord', {
+    const { plugin } = setup('notifier-discord', {
       http: { responses: [{ status: 404, body: '{"message":"Unknown Webhook","code":10015}' }] },
     });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/Unknown Webhook \(code 10015\) \(HTTP 404\)/);
   });
 
   test('a non-webhook URL is refused before any call', () => {
-    const { host, plugin } = setup('discord', ok('{}'));
+    const { host, plugin } = setup('notifier-discord', ok('{}'));
     expect(() => plugin.notify(EVENT, { webhookUrl: 'https://example.com/hook' })).toThrow(/not a Discord webhook URL/);
     expect(host.mock.requests.length).toBe(0);
   });
 
   test('test() sends a test embed', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     const result = plugin.test({ webhookUrl: HOOK });
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).embeds[0].title).toContain('test notification');
   });
 
   test('a transport failure never leaks the webhook token', () => {
-    const { plugin } = setup('discord', {
+    const { plugin } = setup('notifier-discord', {
       http: {
         handler: () => {
           throw new Error('Post "https://discord.com/api/webhooks/123456789/abcDEF_token-1": dial tcp: i/o timeout');
@@ -346,7 +346,7 @@ describe('discord', () => {
   });
 
   test('a long monitor name is truncated to the embed title limit', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     const event = Object.assign({}, EVENT, { monitor: Object.assign({}, EVENT.monitor, { name: 'x'.repeat(300) }) });
     plugin.notify(event, { webhookUrl: HOOK });
     const title = JSON.parse(request(host).body).embeds[0].title;
@@ -355,7 +355,7 @@ describe('discord', () => {
   });
 
   test('a long error is truncated to the embed description limit', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     const event = Object.assign({}, EVENT, { check: Object.assign({}, EVENT.check, { error: 'e'.repeat(5000) }) });
     plugin.notify(event, { webhookUrl: HOOK });
     const description = JSON.parse(request(host).body).embeds[0].description;
@@ -364,7 +364,7 @@ describe('discord', () => {
   });
 
   test('a wrapper-less transport failure scrubs the webhook URL', () => {
-    const { plugin } = setup('discord', {
+    const { plugin } = setup('notifier-discord', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://discord.com/api/webhooks/123456789/abcDEF_token-1: i/o timeout');
@@ -382,14 +382,14 @@ describe('discord', () => {
   });
 
   test('forbidden usernames are refused before any call', () => {
-    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const { host, plugin } = setup('notifier-discord', { http: { responses: [{ status: 204, body: '' }] } });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK, username: 'Discord Alerts' })).toThrow(/must not contain "discord" or "clyde"/);
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK, username: 'u'.repeat(81) })).toThrow(/80 characters or fewer/);
     expect(host.mock.requests.length).toBe(0);
   });
 
   test('field-level errors from Discord are surfaced', () => {
-    const { plugin } = setup('discord', {
+    const { plugin } = setup('notifier-discord', {
       http: {
         responses: [{
           status: 400,
@@ -403,21 +403,21 @@ describe('discord', () => {
   });
 
   test('an empty error body still produces a reason', () => {
-    const { plugin } = setup('discord', { http: { responses: [{ status: 500, body: '' }] } });
+    const { plugin } = setup('notifier-discord', { http: { responses: [{ status: 500, body: '' }] } });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/unknown error \(HTTP 500\)/);
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('discord', { network: ['example.com'], http: { responses: [{ status: 204, body: '' }] } });
+    const { plugin } = setup('notifier-discord', { network: ['example.com'], http: { responses: [{ status: 204, body: '' }] } });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/permissions\.network/);
   });
 });
 
-describe('slack', () => {
+describe('notifier-slack', () => {
   const HOOK = 'https://hooks.slack.com/services/T000/B000/xxxxSECRET';
 
   test('posts blocks with a text fallback to the webhook URL', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     const result = plugin.notify(EVENT, { webhookUrl: HOOK });
     expect(result).toEqual({ ok: true });
 
@@ -433,18 +433,18 @@ describe('slack', () => {
   });
 
   test('a configured channel rides along for legacy webhooks', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     plugin.notify(EVENT, { webhookUrl: HOOK, channel: '#ops' });
     expect(JSON.parse(request(host).body).channel).toBe('#ops');
   });
 
   test('a 200 whose body is not ok is a failure', () => {
-    const { plugin } = setup('slack', ok('channel_not_found'));
+    const { plugin } = setup('notifier-slack', ok('channel_not_found'));
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/channel_not_found \(HTTP 200\)/);
   });
 
   test('a non-slack URL is refused before any call', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     expect(() => plugin.notify(EVENT, { webhookUrl: 'https://example.com/services/a/b' })).toThrow(
       /not a Slack incoming webhook URL/
     );
@@ -452,14 +452,14 @@ describe('slack', () => {
   });
 
   test('test() sends a test message', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     const result = plugin.test({ webhookUrl: HOOK });
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).text).toContain('test notification');
   });
 
   test('a transport failure never leaks the webhook secret', () => {
-    const { plugin } = setup('slack', {
+    const { plugin } = setup('notifier-slack', {
       http: {
         handler: () => {
           throw new Error('Post "https://hooks.slack.com/services/T000/B000/xxxxSECRET": dial tcp: i/o timeout');
@@ -478,7 +478,7 @@ describe('slack', () => {
   });
 
   test('header and section blocks respect Slack length limits', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     const event = Object.assign({}, EVENT, {
       monitor: Object.assign({}, EVENT.monitor, { name: 'y'.repeat(200) }),
       check: Object.assign({}, EVENT.check, { error: 'e'.repeat(4000) }),
@@ -491,7 +491,7 @@ describe('slack', () => {
   });
 
   test('the section omits the title and escapes mrkdwn, the fallback stays raw', () => {
-    const { host, plugin } = setup('slack', ok('ok'));
+    const { host, plugin } = setup('notifier-slack', ok('ok'));
     const event = Object.assign({}, EVENT, {
       check: Object.assign({}, EVENT.check, { error: 'bad <gateway> & *broken*' }),
     });
@@ -504,7 +504,7 @@ describe('slack', () => {
   });
 
   test('a wrapper-less transport failure scrubs the webhook URL', () => {
-    const { plugin } = setup('slack', {
+    const { plugin } = setup('notifier-slack', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://hooks.slack.com/services/T000/B000/xxxxSECRET: i/o timeout');
@@ -522,21 +522,21 @@ describe('slack', () => {
   });
 
   test('an empty error body still produces a reason', () => {
-    const { plugin } = setup('slack', { http: { responses: [{ status: 500, body: '' }] } });
+    const { plugin } = setup('notifier-slack', { http: { responses: [{ status: 500, body: '' }] } });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/unknown error \(HTTP 500\)/);
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('slack', { network: ['example.com'], http: { responses: [{ status: 200, body: 'ok' }] } });
+    const { plugin } = setup('notifier-slack', { network: ['example.com'], http: { responses: [{ status: 200, body: 'ok' }] } });
     expect(() => plugin.notify(EVENT, { webhookUrl: HOOK })).toThrow(/permissions\.network/);
   });
 });
 
-describe('pagerduty', () => {
+describe('notifier-pagerduty', () => {
   const ACCEPTED = { http: { responses: [{ status: 202, body: '{"status":"success","message":"Event processed"}' }] } };
 
   test('a down alert triggers an incident with custom details', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     const result = plugin.notify(EVENT, { integrationKey: 'KEY123' });
     expect(result).toEqual({ ok: true });
 
@@ -554,7 +554,7 @@ describe('pagerduty', () => {
   });
 
   test('a recovered alert resolves the same dedup key', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     plugin.notify(Object.assign({}, EVENT, { type: 'up' }), { integrationKey: 'KEY123', severity: 'error' });
     const body = JSON.parse(request(host).body);
     expect(body.event_action).toBe('resolve');
@@ -563,27 +563,27 @@ describe('pagerduty', () => {
   });
 
   test('the configured severity rides on the trigger', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     plugin.notify(EVENT, { integrationKey: 'KEY123', severity: 'warning' });
     expect(JSON.parse(request(host).body).payload.severity).toBe('warning');
   });
 
   test('a PagerDuty rejection throws with its errors', () => {
-    const { plugin } = setup('pagerduty', {
+    const { plugin } = setup('notifier-pagerduty', {
       http: { responses: [{ status: 400, body: '{"status":"invalid event","errors":["Event object is malformed on payload.summary"]}' }] },
     });
     expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/payload\.summary/);
   });
 
   test('a plain-text rejection (malformed routing key) is quoted, not "unexpected"', () => {
-    const { plugin } = setup('pagerduty', {
+    const { plugin } = setup('notifier-pagerduty', {
       http: { responses: [{ status: 400, body: 'Invalid routing key' }] },
     });
-    expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/pagerduty: Invalid routing key \(HTTP 400\)/);
+    expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/notifier-pagerduty: Invalid routing key \(HTTP 400\)/);
   });
 
   test('test() sends a change event to the change endpoint, not an incident', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     const result = plugin.test({ integrationKey: 'KEY123' });
     expect(result.ok).toBe(true);
     const req = request(host);
@@ -596,13 +596,13 @@ describe('pagerduty', () => {
   });
 
   test('an unknown severity is refused before any call', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123', severity: 'bogus-high' })).toThrow(/severity "bogus-high"/);
     expect(host.mock.requests.length).toBe(0);
   });
 
   test('a long monitor name is truncated to the 1024-character summary cap', () => {
-    const { host, plugin } = setup('pagerduty', ACCEPTED);
+    const { host, plugin } = setup('notifier-pagerduty', ACCEPTED);
     const event = Object.assign({}, EVENT, { monitor: Object.assign({}, EVENT.monitor, { name: 'z'.repeat(2000) }) });
     plugin.notify(event, { integrationKey: 'KEY123' });
     const summary = JSON.parse(request(host).body).payload.summary;
@@ -611,7 +611,7 @@ describe('pagerduty', () => {
   });
 
   test('a wrapper-less transport failure scrubs the URL', () => {
-    const { plugin } = setup('pagerduty', {
+    const { plugin } = setup('notifier-pagerduty', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://events.pagerduty.com/v2/enqueue: i/o timeout');
@@ -629,12 +629,12 @@ describe('pagerduty', () => {
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('pagerduty', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
+    const { plugin } = setup('notifier-pagerduty', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
     expect(() => plugin.notify(EVENT, { integrationKey: 'KEY123' })).toThrow(/permissions\.network/);
   });
 
   test('without a monitor id the dedup key falls back to name and URL, stably', () => {
-    const { host, plugin } = setup('pagerduty', {
+    const { host, plugin } = setup('notifier-pagerduty', {
       http: { responses: [ACCEPTED.http.responses[0], ACCEPTED.http.responses[0]] },
     });
     const bare = { name: 'API', url: 'https://api.example.com', kind: 'http' };
@@ -647,7 +647,7 @@ describe('pagerduty', () => {
   });
 });
 
-describe('aliyun-sms', () => {
+describe('notifier-aliyun-sms', () => {
   const CONFIG = {
     accessKeyId: 'LTAI123',
     accessKeySecret: 'secretvalue',
@@ -658,7 +658,7 @@ describe('aliyun-sms', () => {
   const enc = (s) => encodeURIComponent(s).replace(/!/g, '%21').replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\*/g, '%2A');
 
   test('signs the request the way Aliyun verifies it', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK","Message":"OK","RequestId":"r1"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK","Message":"OK","RequestId":"r1"}'));
     const result = plugin.notify(EVENT, CONFIG);
     expect(result).toEqual({ ok: true });
 
@@ -682,25 +682,25 @@ describe('aliyun-sms', () => {
   });
 
   test('recovered alerts use the recovery status word', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     plugin.notify(Object.assign({}, EVENT, { type: 'up' }), CONFIG);
     const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
     expect(JSON.parse(params.TemplateParam).status).toBe('恢复');
   });
 
   test('a non-OK Code throws with Aliyun message', () => {
-    const { plugin } = setup('aliyun-sms', ok('{"Code":"isv.BUSINESS_LIMIT_CONTROL","Message":"Business limit control"}'));
+    const { plugin } = setup('notifier-aliyun-sms', ok('{"Code":"isv.BUSINESS_LIMIT_CONTROL","Message":"Business limit control"}'));
     expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/Business limit control \(Code isv\.BUSINESS_LIMIT_CONTROL\)/);
   });
 
   test('missing recipients throw before any call', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     expect(() => plugin.notify(EVENT, Object.assign({}, CONFIG, { phoneNumbers: ' , ' }))).toThrow(/at least one phone number/);
     expect(host.mock.requests.length).toBe(0);
   });
 
   test('a bracketed sign name and spaced phone numbers are normalized', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     plugin.notify(EVENT, Object.assign({}, CONFIG, { signName: '【Bangzi监控】', phoneNumbers: '138 0000-0000' }));
     const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
     expect(params.SignName).toBe('Bangzi监控');
@@ -708,7 +708,7 @@ describe('aliyun-sms', () => {
   });
 
   test('a secret longer than the HMAC block is hashed first', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     const secret = 's'.repeat(100);
     plugin.notify(EVENT, Object.assign({}, CONFIG, { accessKeySecret: secret }));
     const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
@@ -719,7 +719,7 @@ describe('aliyun-sms', () => {
   });
 
   test('test() sends the test status word', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     const result = plugin.test(CONFIG);
     expect(result.ok).toBe(true);
     const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
@@ -727,7 +727,7 @@ describe('aliyun-sms', () => {
   });
 
   test('a wrapper-less transport failure scrubs the signed URL', () => {
-    const { plugin } = setup('aliyun-sms', {
+    const { plugin } = setup('notifier-aliyun-sms', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://dysmsapi.aliyuncs.com/?Signature=abcREPLAY&SignatureNonce=xyz: i/o timeout');
@@ -746,12 +746,12 @@ describe('aliyun-sms', () => {
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('aliyun-sms', { network: ['example.com'], http: { responses: [{ status: 200, body: '{"Code":"OK"}' }] } });
+    const { plugin } = setup('notifier-aliyun-sms', { network: ['example.com'], http: { responses: [{ status: 200, body: '{"Code":"OK"}' }] } });
     expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/permissions\.network/);
   });
 
   test('signing survives non-ASCII sign names, monitor names and URL punctuation', () => {
-    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const { host, plugin } = setup('notifier-aliyun-sms', ok('{"Code":"OK"}'));
     const event = Object.assign({}, EVENT, {
       monitor: { id: 'm1', name: 'API 服务 🚀', url: 'https://api.example.com/health?a=1&b=two words', kind: 'http' },
     });
@@ -766,11 +766,11 @@ describe('aliyun-sms', () => {
   });
 });
 
-describe('ntfy', () => {
+describe('notifier-ntfy', () => {
   const ACCEPTED = { http: { responses: [{ status: 200, body: '{"id":"abc","event":"message","topic":"bangzi-alerts"}' }] } };
 
   test('a down alert publishes at maximum priority with a click URL', () => {
-    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const { host, plugin } = setup('notifier-ntfy', ACCEPTED);
     const result = plugin.notify(EVENT, { topic: 'bangzi-alerts' });
     expect(result).toEqual({ ok: true });
 
@@ -787,7 +787,7 @@ describe('ntfy', () => {
   });
 
   test('recovery publishes quieter and a token rides as a bearer header', () => {
-    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const { host, plugin } = setup('notifier-ntfy', ACCEPTED);
     plugin.notify(Object.assign({}, EVENT, { type: 'up' }), { topic: 'bangzi-alerts', accessToken: 'tk_secret' });
     const req = request(host);
     expect(req.headers.Authorization).toBe('Bearer tk_secret');
@@ -797,31 +797,31 @@ describe('ntfy', () => {
   });
 
   test('an error-shaped response throws', () => {
-    const { plugin } = setup('ntfy', { http: { responses: [{ status: 400, body: '{"code":40001,"error":"topic is invalid"}' }] } });
+    const { plugin } = setup('notifier-ntfy', { http: { responses: [{ status: 400, body: '{"code":40001,"error":"topic is invalid"}' }] } });
     expect(() => plugin.notify(EVENT, { topic: 'bangzi-alerts' })).toThrow(/topic is invalid \(HTTP 400\)/);
   });
 
   test('test() publishes a test message', () => {
-    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const { host, plugin } = setup('notifier-ntfy', ACCEPTED);
     const result = plugin.test({ topic: 'bangzi-alerts' });
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).title).toContain('test notification');
   });
 
   test('a 200 that is not a published message throws', () => {
-    const { plugin } = setup('ntfy', { http: { responses: [{ status: 200, body: '{"event":"keepalive"}' }] } });
+    const { plugin } = setup('notifier-ntfy', { http: { responses: [{ status: 200, body: '{"event":"keepalive"}' }] } });
     expect(() => plugin.notify(EVENT, { topic: 'bangzi-alerts' })).toThrow(/unknown error \(HTTP 200\)/);
   });
 
   test('an invalid topic is refused before any call', () => {
-    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const { host, plugin } = setup('notifier-ntfy', ACCEPTED);
     expect(() => plugin.notify(EVENT, { topic: 'bad topic!' })).toThrow(/topic must be 1-64/);
     expect(() => plugin.notify(EVENT, { topic: 'a'.repeat(65) })).toThrow(/topic must be 1-64/);
     expect(host.mock.requests.length).toBe(0);
   });
 
   test('a long CJK monitor name stays inside the 1024-byte title limit', () => {
-    const { host, plugin } = setup('ntfy', ACCEPTED);
+    const { host, plugin } = setup('notifier-ntfy', ACCEPTED);
     const event = Object.assign({}, EVENT, { monitor: Object.assign({}, EVENT.monitor, { name: '监'.repeat(400) }) });
     plugin.notify(event, { topic: 'bangzi-alerts' });
     const body = JSON.parse(request(host).body);
@@ -830,7 +830,7 @@ describe('ntfy', () => {
   });
 
   test('a wrapper-less transport failure scrubs the URL', () => {
-    const { plugin } = setup('ntfy', {
+    const { plugin } = setup('notifier-ntfy', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://ntfy.sh/: i/o timeout');
@@ -848,17 +848,17 @@ describe('ntfy', () => {
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('ntfy', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
+    const { plugin } = setup('notifier-ntfy', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
     expect(() => plugin.notify(EVENT, { topic: 'bangzi-alerts' })).toThrow(/permissions\.network/);
   });
 });
 
-describe('pushover', () => {
+describe('notifier-pushover', () => {
   const ACCEPTED = { http: { responses: [{ status: 200, body: '{"status":1,"request":"req123"}' }] } };
   const CONFIG = { apiToken: 'appTOKEN', userKey: 'userKEY' };
 
   test('a down alert posts a form body at high priority', () => {
-    const { host, plugin } = setup('pushover', ACCEPTED);
+    const { host, plugin } = setup('notifier-pushover', ACCEPTED);
     const result = plugin.notify(EVENT, CONFIG);
     expect(result).toEqual({ ok: true });
 
@@ -875,7 +875,7 @@ describe('pushover', () => {
   });
 
   test('recovery is normal priority and a device narrows delivery', () => {
-    const { host, plugin } = setup('pushover', ACCEPTED);
+    const { host, plugin } = setup('notifier-pushover', ACCEPTED);
     plugin.notify(Object.assign({}, EVENT, { type: 'up' }), Object.assign({}, CONFIG, { device: 'iphone15' }));
     const form = Object.fromEntries(new URLSearchParams(request(host).body).entries());
     expect(form.priority).toBe('0');
@@ -883,14 +883,14 @@ describe('pushover', () => {
   });
 
   test('a Pushover rejection throws with its errors', () => {
-    const { plugin } = setup('pushover', {
+    const { plugin } = setup('notifier-pushover', {
       http: { responses: [{ status: 400, body: '{"errors":["application token is invalid"],"status":0}' }] },
     });
     expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/application token is invalid \(HTTP 400\)/);
   });
 
   test('test() sends a test message', () => {
-    const { host, plugin } = setup('pushover', ACCEPTED);
+    const { host, plugin } = setup('notifier-pushover', ACCEPTED);
     const result = plugin.test(CONFIG);
     expect(result.ok).toBe(true);
     const form = Object.fromEntries(new URLSearchParams(request(host).body).entries());
@@ -899,7 +899,7 @@ describe('pushover', () => {
   });
 
   test('long titles and messages are truncated to Pushover limits', () => {
-    const { host, plugin } = setup('pushover', ACCEPTED);
+    const { host, plugin } = setup('notifier-pushover', ACCEPTED);
     const event = Object.assign({}, EVENT, {
       monitor: Object.assign({}, EVENT.monitor, { name: 'n'.repeat(300) }),
       check: Object.assign({}, EVENT.check, { error: 'e'.repeat(2000) }),
@@ -913,7 +913,7 @@ describe('pushover', () => {
   });
 
   test('a wrapper-less transport failure scrubs the URL', () => {
-    const { plugin } = setup('pushover', {
+    const { plugin } = setup('notifier-pushover', {
       http: {
         handler: () => {
           throw new Error('dial failed for https://api.pushover.net/1/messages.json: i/o timeout');
@@ -931,7 +931,7 @@ describe('pushover', () => {
   });
 
   test('the host whitelist is enforced', () => {
-    const { plugin } = setup('pushover', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
+    const { plugin } = setup('notifier-pushover', { network: ['example.com'], http: { responses: [ACCEPTED.http.responses[0]] } });
     expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/permissions\.network/);
   });
 });

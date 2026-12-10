@@ -3,86 +3,6 @@
   "updatedAt": "2026-12-10T00:00:00.000Z",
   "plugins": [
     {
-      "id": "aliyun-sms",
-      "name": "Aliyun SMS",
-      "version": "1.0.1",
-      "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
-      "i18n": {
-        "zh": {
-          "name": "阿里云短信",
-          "description": "通过阿里云短信（SendSms）以 HMAC-SHA1 签名把可用性告警发送为短信",
-          "config": {
-            "accessKeyId": {
-              "title": "访问密钥 ID",
-              "description": "阿里云访问密钥的 AccessKey ID"
-            },
-            "accessKeySecret": {
-              "title": "访问密钥 Secret",
-              "description": "与 AccessKey ID 配对的访问密钥，用于请求签名"
-            },
-            "signName": {
-              "title": "短信签名",
-              "description": "在阿里云短信控制台审核通过的签名名称，如“Bangzi监控”"
-            },
-            "templateCode": {
-              "title": "模板 CODE",
-              "description": "包含 ${name}、${status}、${url} 变量的模板 CODE，例如 SMS_123456789"
-            },
-            "phoneNumbers": {
-              "title": "接收手机号",
-              "description": "以逗号分隔的接收手机号"
-            },
-            "region": {
-              "title": "区域 ID",
-              "description": "阿里云区域 ID，默认 cn-hangzhou"
-            }
-          }
-        }
-      },
-      "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-aliyun-sms",
-      "source": "official",
-      "kind": "notifier",
-      "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:3511c29d536546f381cf2cda0867d0c30480cfb7966a3a35971c476f682081e6",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/aliyun-sms",
-      "icon": "packages/aliyun-sms/icon.svg"
-    },
-    {
-      "id": "bark",
-      "name": "Bark Push",
-      "version": "1.1.0",
-      "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
-      "i18n": {
-        "zh": {
-          "name": "Bark 推送",
-          "description": "通过官方或自建服务器，把可用性告警推送到 Bark iOS 应用",
-          "config": {
-            "deviceKey": {
-              "title": "设备密钥",
-              "description": "Bark 应用中显示的设备密钥"
-            },
-            "server": {
-              "title": "Bark 服务器",
-              "description": "Bark 服务器的基础地址；必须是 https，且主机在插件的网络权限范围内"
-            },
-            "group": {
-              "title": "通知分组",
-              "description": "可选的 Bark 分组名，用于把同类告警归在一起"
-            }
-          }
-        }
-      },
-      "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-bark",
-      "source": "official",
-      "kind": "notifier",
-      "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:e8707132141016f45264c8d072ed9c99ab801107d22c1f97a0206192b42534bf",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/bark",
-      "icon": "packages/bark/icon.png"
-    },
-    {
       "id": "check-mongodb",
       "name": "MongoDB Check",
       "version": "1.2.0",
@@ -163,7 +83,87 @@
       "icon": "packages/check-redis/icon.svg"
     },
     {
-      "id": "dingtalk",
+      "id": "notifier-aliyun-sms",
+      "name": "Aliyun SMS",
+      "version": "1.0.1",
+      "description": "Send uptime alerts as SMS through Alibaba Cloud SMS (SendSms), signed with HMAC-SHA1",
+      "i18n": {
+        "zh": {
+          "name": "阿里云短信",
+          "description": "通过阿里云短信（SendSms）以 HMAC-SHA1 签名把可用性告警发送为短信",
+          "config": {
+            "accessKeyId": {
+              "title": "访问密钥 ID",
+              "description": "阿里云访问密钥的 AccessKey ID"
+            },
+            "accessKeySecret": {
+              "title": "访问密钥 Secret",
+              "description": "与 AccessKey ID 配对的访问密钥，用于请求签名"
+            },
+            "signName": {
+              "title": "短信签名",
+              "description": "在阿里云短信控制台审核通过的签名名称，如“Bangzi监控”"
+            },
+            "templateCode": {
+              "title": "模板 CODE",
+              "description": "包含 ${name}、${status}、${url} 变量的模板 CODE，例如 SMS_123456789"
+            },
+            "phoneNumbers": {
+              "title": "接收手机号",
+              "description": "以逗号分隔的接收手机号"
+            },
+            "region": {
+              "title": "区域 ID",
+              "description": "阿里云区域 ID，默认 cn-hangzhou"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-notifier-aliyun-sms",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:ba52b332e5b3002cde78d9c32b1bc98afc6c659feb36687cc6a2216ecb01cd93",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-aliyun-sms",
+      "icon": "packages/notifier-aliyun-sms/icon.svg"
+    },
+    {
+      "id": "notifier-bark",
+      "name": "Bark Push",
+      "version": "1.1.0",
+      "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
+      "i18n": {
+        "zh": {
+          "name": "Bark 推送",
+          "description": "通过官方或自建服务器，把可用性告警推送到 Bark iOS 应用",
+          "config": {
+            "deviceKey": {
+              "title": "设备密钥",
+              "description": "Bark 应用中显示的设备密钥"
+            },
+            "server": {
+              "title": "Bark 服务器",
+              "description": "Bark 服务器的基础地址；必须是 https，且主机在插件的网络权限范围内"
+            },
+            "group": {
+              "title": "通知分组",
+              "description": "可选的 Bark 分组名，用于把同类告警归在一起"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-notifier-bark",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:a5182a6273c9a0c551da31594dfd8c2daafacab574b4e9d235ad74c63d2a05c2",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-bark",
+      "icon": "packages/notifier-bark/icon.png"
+    },
+    {
+      "id": "notifier-dingtalk",
       "name": "DingTalk Group Robot",
       "version": "1.1.0",
       "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
@@ -192,16 +192,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-dingtalk",
+      "npmPackage": "@bangzi-dev/plugin-notifier-dingtalk",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:ff0a8c7c60bb999b5214f1ad455018235e9c9fd4125437405ee0396068d330ff",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/dingtalk",
-      "icon": "packages/dingtalk/icon.svg"
+      "integrity": "sha256:2cc4cd694c37d9fda1fdee1ea84f167c606e602679d580d458bbbf6713419980",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-dingtalk",
+      "icon": "packages/notifier-dingtalk/icon.svg"
     },
     {
-      "id": "discord",
+      "id": "notifier-discord",
       "name": "Discord Webhook",
       "version": "1.0.1",
       "description": "Push uptime alerts to a Discord channel through an incoming webhook, as a coloured embed",
@@ -226,16 +226,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-discord",
+      "npmPackage": "@bangzi-dev/plugin-notifier-discord",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:060601a7212a81682fc513349a467f048d53552a65d2639f43727adae2966d35",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
-      "icon": "packages/discord/icon.svg"
+      "integrity": "sha256:0d6bbaf13725d78a4b6697c24566e755411a6f247dae495468bef999b3602cd8",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-discord",
+      "icon": "packages/notifier-discord/icon.svg"
     },
     {
-      "id": "feishu",
+      "id": "notifier-feishu",
       "name": "Feishu Custom Bot",
       "version": "1.1.0",
       "description": "Push uptime alerts to a Feishu custom bot, with optional signature verification",
@@ -260,16 +260,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-feishu",
+      "npmPackage": "@bangzi-dev/plugin-notifier-feishu",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:ae3d7ad7f30cb92811bc550a47529f8a093b7c547bb1ef222ef8b4ae5283539a",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/feishu",
-      "icon": "packages/feishu/icon.svg"
+      "integrity": "sha256:30f0fd05c05eadfcc1e541ced6554de03f0a13626f73790b9b5412df730237b4",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-feishu",
+      "icon": "packages/notifier-feishu/icon.svg"
     },
     {
-      "id": "ntfy",
+      "id": "notifier-ntfy",
       "name": "ntfy",
       "version": "1.0.1",
       "description": "Publish uptime alerts to a topic on the public ntfy.sh push service",
@@ -290,16 +290,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-ntfy",
+      "npmPackage": "@bangzi-dev/plugin-notifier-ntfy",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:27de04c01c9c534831ab794f808055622af65e69d158971b6cceba7a996f991e",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/ntfy",
-      "icon": "packages/ntfy/icon.svg"
+      "integrity": "sha256:838ed4b5d35ed84818be26d88a1d0ad6db12f1f6a6e4be5b893571c1fe4824ce",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-ntfy",
+      "icon": "packages/notifier-ntfy/icon.svg"
     },
     {
-      "id": "pagerduty",
+      "id": "notifier-pagerduty",
       "name": "PagerDuty",
       "version": "1.0.1",
       "description": "Open and resolve PagerDuty incidents from uptime alerts through the Events API v2",
@@ -320,16 +320,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-pagerduty",
+      "npmPackage": "@bangzi-dev/plugin-notifier-pagerduty",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:36cf60e04808f90cadf513fa9aa16cb91e347f75951e6aa2568d8d97a7ac7c7b",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pagerduty",
-      "icon": "packages/pagerduty/icon.svg"
+      "integrity": "sha256:a4eb202511afe1b23e704c3df45662f3afe643f3cc788be665160d014d8c7526",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pagerduty",
+      "icon": "packages/notifier-pagerduty/icon.svg"
     },
     {
-      "id": "pushover",
+      "id": "notifier-pushover",
       "name": "Pushover",
       "version": "1.0.1",
       "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
@@ -354,16 +354,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-pushover",
+      "npmPackage": "@bangzi-dev/plugin-notifier-pushover",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:8e48b0334b50b04d48ea2f56042461d3b2b4cd939149b6b6deb75f61df50354c",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pushover",
-      "icon": "packages/pushover/icon.svg"
+      "integrity": "sha256:1d2d13616b899cea3c3f72a0452c75b35fbebb8606cfcb99f0fb205473adc928",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pushover",
+      "icon": "packages/notifier-pushover/icon.svg"
     },
     {
-      "id": "resend",
+      "id": "notifier-resend",
       "name": "Resend",
       "version": "1.1.0",
       "description": "Send uptime alerts by email through the Resend API instead of raw SMTP",
@@ -396,16 +396,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-resend",
+      "npmPackage": "@bangzi-dev/plugin-notifier-resend",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:300116c50360605001b01860ccb7d4a18da63dde39ea09eda67547347943d615",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/resend",
-      "icon": "packages/resend/icon.svg"
+      "integrity": "sha256:097a3fb08b4cfd7d05e7d310d7ec2dc340a2e81f5c91eb7c671b697cd44ac230",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-resend",
+      "icon": "packages/notifier-resend/icon.svg"
     },
     {
-      "id": "serverchan",
+      "id": "notifier-serverchan",
       "name": "ServerChan",
       "version": "1.1.0",
       "description": "Push uptime alerts through ServerChan to WeChat, WeCom and other bound channels",
@@ -425,15 +425,15 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-serverchan",
+      "npmPackage": "@bangzi-dev/plugin-notifier-serverchan",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:332e3c6dca98bb1b1c0c4c12f7565c9176383257bdbb0e082bed6461d0de2db7",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/serverchan"
+      "integrity": "sha256:74bf82792d752416a103d024e5194781de14751b4537d5b9776385562eca4ddf",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-serverchan"
     },
     {
-      "id": "slack",
+      "id": "notifier-slack",
       "name": "Slack Webhook",
       "version": "1.0.1",
       "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
@@ -454,16 +454,16 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-slack",
+      "npmPackage": "@bangzi-dev/plugin-notifier-slack",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:83affa021eec2ec7e95f0ee363455e8e2e0b9bf82afabef92fa419a4c0375a92",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
-      "icon": "packages/slack/icon.svg"
+      "integrity": "sha256:4b38cfef96fcb9d4f208274958503c9e3cb8ae58fa3872e4acc33756d39c152c",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-slack",
+      "icon": "packages/notifier-slack/icon.svg"
     },
     {
-      "id": "smtp-notifier",
+      "id": "notifier-smtp",
       "name": "SMTP Email",
       "version": "1.0.1",
       "description": "Send Bangzi notifications through an operator-configured SMTP server",
@@ -500,15 +500,15 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-smtp-notifier",
+      "npmPackage": "@bangzi-dev/plugin-notifier-smtp",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.3.0",
-      "integrity": "sha256:316407dc4468e9c5eb4ca25e22208511d6e8684eee1130d90e4e56e0ffea9b1e",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/smtp-notifier"
+      "integrity": "sha256:c7637b7e5719904ec7506ea7b5613e85ff796f5ac45cd5badf4d2b549d523e03",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-smtp"
     },
     {
-      "id": "telegram",
+      "id": "notifier-telegram",
       "name": "Telegram Bot",
       "version": "1.1.0",
       "description": "Push uptime alerts to a Telegram chat through the Bot API",
@@ -533,13 +533,47 @@
         }
       },
       "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-telegram",
+      "npmPackage": "@bangzi-dev/plugin-notifier-telegram",
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:209d8ea11893806584f9a50953660d9ed2c089773d8617777ca4b5e7a4eff4b7",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/telegram",
-      "icon": "packages/telegram/icon.svg"
+      "integrity": "sha256:6c273657aec2a1fb8487967206058b391f905ccfe3f274ed219f38e9c38ffc3a",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-telegram",
+      "icon": "packages/notifier-telegram/icon.svg"
+    },
+    {
+      "id": "notifier-wecom",
+      "name": "WeCom Group Robot",
+      "version": "1.1.0",
+      "description": "Push uptime alerts to a WeCom (WeChat Work) group robot as markdown, with optional mobile mentions",
+      "i18n": {
+        "zh": {
+          "name": "企业微信群机器人",
+          "description": "以 Markdown 把可用性告警推送到企业微信群机器人，可选 @ 手机号",
+          "config": {
+            "key": {
+              "title": "机器人 Key",
+              "description": "群机器人 webhook 地址中的 key 查询参数"
+            },
+            "messageType": {
+              "title": "消息类型",
+              "description": "企业微信只在文本消息中支持 @ 提醒；Markdown 消息只会把号码作为普通文本列出"
+            },
+            "mentionedMobiles": {
+              "title": "@ 手机号",
+              "description": "每条消息中要 @ 的手机号码"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-notifier-wecom",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:8430581ca0a7d9a04b3ff79d956ad8f60a3374fd89d38cd576e7ce26821dece8",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-wecom",
+      "icon": "packages/notifier-wecom/icon.png"
     },
     {
       "id": "theme-aurora",
@@ -600,40 +634,6 @@
       "integrity": "sha256:9cd4f9e61abc64d369a701896e5f7e973b3706729606e71ce039919690f452d3",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/theme-terminal",
       "icon": "packages/theme-terminal/icon.svg"
-    },
-    {
-      "id": "wecom",
-      "name": "WeCom Group Robot",
-      "version": "1.1.0",
-      "description": "Push uptime alerts to a WeCom (WeChat Work) group robot as markdown, with optional mobile mentions",
-      "i18n": {
-        "zh": {
-          "name": "企业微信群机器人",
-          "description": "以 Markdown 把可用性告警推送到企业微信群机器人，可选 @ 手机号",
-          "config": {
-            "key": {
-              "title": "机器人 Key",
-              "description": "群机器人 webhook 地址中的 key 查询参数"
-            },
-            "messageType": {
-              "title": "消息类型",
-              "description": "企业微信只在文本消息中支持 @ 提醒；Markdown 消息只会把号码作为普通文本列出"
-            },
-            "mentionedMobiles": {
-              "title": "@ 手机号",
-              "description": "每条消息中要 @ 的手机号码"
-            }
-          }
-        }
-      },
-      "author": "bangzi-dev",
-      "npmPackage": "@bangzi-dev/plugin-wecom",
-      "source": "official",
-      "kind": "notifier",
-      "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:b06b555bb420d420ae58a2b72c28aa6c122298daae80cd90c0dc5ee02a8b40d5",
-      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/wecom",
-      "icon": "packages/wecom/icon.png"
     }
   ]
 }

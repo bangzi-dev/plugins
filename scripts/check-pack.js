@@ -5,7 +5,7 @@
 // accepts when it unpacks one.
 //
 //   bun run scripts/check-pack.js            # every package and workspace member
-//   bun run scripts/check-pack.js telegram   # one or more by directory name
+//   bun run scripts/check-pack.js notifier-telegram   # one or more by directory name
 //
 // The host refuses an install over a file it does not recognise, so a package that
 // validates on disk can still be uninstallable. This matters most for the

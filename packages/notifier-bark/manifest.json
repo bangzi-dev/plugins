@@ -1,0 +1,59 @@
+{
+  "id": "notifier-bark",
+  "name": "Bark Push",
+  "version": "1.1.0",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to the Bark iOS app through the official server or a self-hosted one",
+  "i18n": {
+    "zh": {
+      "name": "Bark 推送",
+      "description": "通过官方或自建服务器，把可用性告警推送到 Bark iOS 应用",
+      "config": {
+        "deviceKey": {
+          "title": "设备密钥",
+          "description": "Bark 应用中显示的设备密钥"
+        },
+        "server": {
+          "title": "Bark 服务器",
+          "description": "Bark 服务器的基础地址；必须是 https，且主机在插件的网络权限范围内"
+        },
+        "group": {
+          "title": "通知分组",
+          "description": "可选的 Bark 分组名，用于把同类告警归在一起"
+        }
+      }
+    }
+  },
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-bark",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["api.day.app", "*.day.app"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["deviceKey"],
+    "properties": {
+      "deviceKey": {
+        "type": "string",
+        "title": "Device key",
+        "format": "password",
+        "description": "The device key shown in the Bark app"
+      },
+      "server": {
+        "type": "string",
+        "title": "Bark server",
+        "default": "https://api.day.app",
+        "description": "Bark server base URL; must be an https host covered by the plugin's network permissions"
+      },
+      "group": {
+        "type": "string",
+        "title": "Notification group",
+        "description": "Optional Bark group name used to keep alerts together"
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.png"
+}

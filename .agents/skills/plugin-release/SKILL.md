@@ -33,6 +33,21 @@ description table is a minor, a wire-format fix is a patch, anything that needs
 a newer host API is major. `hostApiVersion` does not move for label-only work: a
 localized string is not a capability.
 
+## Naming
+
+An official package's id is `<kind>-<slug>` (`notifier-<brand>`,
+`check-<target>`, `theme-<style>`), and one string serves as the directory
+under `packages/`, `manifest.id`, the registry `id` and the npm name
+`@bangzi-dev/plugin-<id>`. The slug is the service's official name
+lowercased with spaces and camelCase removed; a platform brand appends its
+channel (`notifier-aliyun-sms`), a brandless protocol lends its name
+(`notifier-smtp`). No author, version or `bangzi` in the id. `validate` and
+`tests/registry.test.js` enforce the prefix and the official npm name in CI
+— fix a naming failure before tagging, because renaming after publish means
+a new npm name and unpublishing the old one. The full convention, including
+the display-name (`manifest.name`) shapes, is in the README's Plugins
+section.
+
 ## Gates
 
 From the repository root, all of them, before any tag exists:
@@ -64,9 +79,9 @@ one push event that matches no tag filter, so nothing runs and nothing reports a
 error — the tags sit on the remote looking released while npm stays empty:
 
 ```bash
-git push origin plugin-bark/v1.1.0      # the pilot: confirms trusted publishing is still live
-git push origin plugin-feishu/v1.1.0
-git push origin plugin-wecom/v1.1.0
+git push origin plugin-notifier-bark/v1.1.0      # the pilot: confirms trusted publishing is still live
+git push origin plugin-notifier-feishu/v1.1.0
+git push origin plugin-notifier-wecom/v1.1.0
 ```
 
 When a batch was already pushed in one command and produced no runs, the tags
@@ -74,7 +89,7 @@ exist so pushing them again is a no-op; delete and re-push each one to get the
 event:
 
 ```bash
-git push origin --delete plugin-wecom/v1.1.0 && git push origin plugin-wecom/v1.1.0
+git push origin --delete plugin-notifier-wecom/v1.1.0 && git push origin plugin-notifier-wecom/v1.1.0
 ```
 
 A trusted-publisher configuration expires if nothing publishes from it within
@@ -112,7 +127,7 @@ The short version:
 Check whether a package needs this at all with
 `curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-<id>` (404 =
 never published), not by trusting the manifest version — a package can
-sit merged-but-unpublished indefinitely (`smtp-notifier` did, alongside
+sit merged-but-unpublished indefinitely (`notifier-smtp` did, alongside
 the six notifiers whose first publish is documented in the
 `plugin-local-test` skill).
 
@@ -148,7 +163,7 @@ The registry's read side lags a publish by minutes, and it lags on the version
 document as much as on `latest`, so a fresh release answers 404 to both:
 
 ```bash
-curl -s "https://registry.npmjs.org/@bangzi-dev%2Fplugin-bark/1.1.0" | jq .version
+curl -s "https://registry.npmjs.org/@bangzi-dev%2Fplugin-notifier-bark/1.1.0" | jq .version
 ```
 
 Treat a 404 right after a green run as cache lag, and settle the question with the

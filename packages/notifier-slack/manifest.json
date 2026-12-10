@@ -1,0 +1,49 @@
+{
+  "id": "notifier-slack",
+  "name": "Slack Webhook",
+  "version": "1.0.1",
+  "hostApiVersion": "^1.0.0",
+  "kind": "notifier",
+  "description": "Push uptime alerts to a Slack channel through an incoming webhook, with Block Kit formatting",
+  "i18n": {
+    "zh": {
+      "name": "Slack Webhook 机器人",
+      "description": "通过 Slack 传入 Webhook 把可用性告警以 Block Kit 格式推送到 Slack 频道",
+      "config": {
+        "webhookUrl": {
+          "title": "Webhook 地址",
+          "description": "Slack 应用中复制的传入 Webhook 地址，例如 https://hooks.slack.com/services/Txxxx/Bxxxx/xxxx"
+        },
+        "channel": {
+          "title": "频道",
+          "description": "可选；仅旧版传入 Webhook 支持频道覆盖，新版应用 Webhook 会忽略此项"
+        }
+      }
+    }
+  },
+  "author": "bangzi-dev",
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-slack",
+  "entry": "index.js",
+  "permissions": {
+    "network": ["hooks.slack.com"]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": ["webhookUrl"],
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "title": "Webhook URL",
+        "format": "password",
+        "description": "The incoming webhook URL from your Slack app, e.g. https://hooks.slack.com/services/Txxxx/Bxxxx/xxxx"
+      },
+      "channel": {
+        "type": "string",
+        "title": "Channel",
+        "description": "Optional; only legacy incoming webhooks honour a channel override — app-installed webhooks ignore it"
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

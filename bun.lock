@@ -16,14 +16,6 @@
         "bangzi-plugin-validate": "validate.js",
       },
     },
-    "packages/aliyun-sms": {
-      "name": "@bangzi-dev/plugin-aliyun-sms",
-      "version": "1.0.0",
-    },
-    "packages/bark": {
-      "name": "@bangzi-dev/plugin-bark",
-      "version": "1.1.0",
-    },
     "packages/check-mongodb": {
       "name": "@bangzi-dev/plugin-check-mongodb",
       "version": "1.2.0",
@@ -40,48 +32,60 @@
       "name": "@bangzi-dev/plugin-check-redis",
       "version": "1.3.0",
     },
-    "packages/dingtalk": {
-      "name": "@bangzi-dev/plugin-dingtalk",
+    "packages/notifier-aliyun-sms": {
+      "name": "@bangzi-dev/plugin-notifier-aliyun-sms",
+      "version": "1.0.1",
+    },
+    "packages/notifier-bark": {
+      "name": "@bangzi-dev/plugin-notifier-bark",
       "version": "1.1.0",
     },
-    "packages/discord": {
-      "name": "@bangzi-dev/plugin-discord",
-      "version": "1.0.0",
-    },
-    "packages/feishu": {
-      "name": "@bangzi-dev/plugin-feishu",
+    "packages/notifier-dingtalk": {
+      "name": "@bangzi-dev/plugin-notifier-dingtalk",
       "version": "1.1.0",
     },
-    "packages/ntfy": {
-      "name": "@bangzi-dev/plugin-ntfy",
-      "version": "1.0.0",
+    "packages/notifier-discord": {
+      "name": "@bangzi-dev/plugin-notifier-discord",
+      "version": "1.0.1",
     },
-    "packages/pagerduty": {
-      "name": "@bangzi-dev/plugin-pagerduty",
-      "version": "1.0.0",
-    },
-    "packages/pushover": {
-      "name": "@bangzi-dev/plugin-pushover",
-      "version": "1.0.0",
-    },
-    "packages/resend": {
-      "name": "@bangzi-dev/plugin-resend",
+    "packages/notifier-feishu": {
+      "name": "@bangzi-dev/plugin-notifier-feishu",
       "version": "1.1.0",
     },
-    "packages/serverchan": {
-      "name": "@bangzi-dev/plugin-serverchan",
+    "packages/notifier-ntfy": {
+      "name": "@bangzi-dev/plugin-notifier-ntfy",
+      "version": "1.0.1",
+    },
+    "packages/notifier-pagerduty": {
+      "name": "@bangzi-dev/plugin-notifier-pagerduty",
+      "version": "1.0.1",
+    },
+    "packages/notifier-pushover": {
+      "name": "@bangzi-dev/plugin-notifier-pushover",
+      "version": "1.0.1",
+    },
+    "packages/notifier-resend": {
+      "name": "@bangzi-dev/plugin-notifier-resend",
       "version": "1.1.0",
     },
-    "packages/slack": {
-      "name": "@bangzi-dev/plugin-slack",
-      "version": "1.0.0",
+    "packages/notifier-serverchan": {
+      "name": "@bangzi-dev/plugin-notifier-serverchan",
+      "version": "1.1.0",
     },
-    "packages/smtp-notifier": {
-      "name": "@bangzi-dev/plugin-smtp-notifier",
-      "version": "1.0.0",
+    "packages/notifier-slack": {
+      "name": "@bangzi-dev/plugin-notifier-slack",
+      "version": "1.0.1",
     },
-    "packages/telegram": {
-      "name": "@bangzi-dev/plugin-telegram",
+    "packages/notifier-smtp": {
+      "name": "@bangzi-dev/plugin-notifier-smtp",
+      "version": "1.0.1",
+    },
+    "packages/notifier-telegram": {
+      "name": "@bangzi-dev/plugin-notifier-telegram",
+      "version": "1.1.0",
+    },
+    "packages/notifier-wecom": {
+      "name": "@bangzi-dev/plugin-notifier-wecom",
       "version": "1.1.0",
     },
     "packages/theme-aurora": {
@@ -96,10 +100,6 @@
       "name": "@bangzi-dev/plugin-theme-terminal",
       "version": "1.1.1",
     },
-    "packages/wecom": {
-      "name": "@bangzi-dev/plugin-wecom",
-      "version": "1.1.0",
-    },
     "runtime": {
       "name": "@bangzi-dev/plugin-runtime",
       "version": "1.0.0",
@@ -107,10 +107,6 @@
   },
   "packages": {
     "@bangzi-dev/devkit": ["@bangzi-dev/devkit@workspace:devkit"],
-
-    "@bangzi-dev/plugin-aliyun-sms": ["@bangzi-dev/plugin-aliyun-sms@workspace:packages/aliyun-sms"],
-
-    "@bangzi-dev/plugin-bark": ["@bangzi-dev/plugin-bark@workspace:packages/bark"],
 
     "@bangzi-dev/plugin-check-mongodb": ["@bangzi-dev/plugin-check-mongodb@workspace:packages/check-mongodb"],
 
@@ -120,36 +116,40 @@
 
     "@bangzi-dev/plugin-check-redis": ["@bangzi-dev/plugin-check-redis@workspace:packages/check-redis"],
 
-    "@bangzi-dev/plugin-dingtalk": ["@bangzi-dev/plugin-dingtalk@workspace:packages/dingtalk"],
+    "@bangzi-dev/plugin-notifier-aliyun-sms": ["@bangzi-dev/plugin-notifier-aliyun-sms@workspace:packages/notifier-aliyun-sms"],
 
-    "@bangzi-dev/plugin-discord": ["@bangzi-dev/plugin-discord@workspace:packages/discord"],
+    "@bangzi-dev/plugin-notifier-bark": ["@bangzi-dev/plugin-notifier-bark@workspace:packages/notifier-bark"],
 
-    "@bangzi-dev/plugin-feishu": ["@bangzi-dev/plugin-feishu@workspace:packages/feishu"],
+    "@bangzi-dev/plugin-notifier-dingtalk": ["@bangzi-dev/plugin-notifier-dingtalk@workspace:packages/notifier-dingtalk"],
 
-    "@bangzi-dev/plugin-ntfy": ["@bangzi-dev/plugin-ntfy@workspace:packages/ntfy"],
+    "@bangzi-dev/plugin-notifier-discord": ["@bangzi-dev/plugin-notifier-discord@workspace:packages/notifier-discord"],
 
-    "@bangzi-dev/plugin-pagerduty": ["@bangzi-dev/plugin-pagerduty@workspace:packages/pagerduty"],
+    "@bangzi-dev/plugin-notifier-feishu": ["@bangzi-dev/plugin-notifier-feishu@workspace:packages/notifier-feishu"],
 
-    "@bangzi-dev/plugin-pushover": ["@bangzi-dev/plugin-pushover@workspace:packages/pushover"],
+    "@bangzi-dev/plugin-notifier-ntfy": ["@bangzi-dev/plugin-notifier-ntfy@workspace:packages/notifier-ntfy"],
 
-    "@bangzi-dev/plugin-resend": ["@bangzi-dev/plugin-resend@workspace:packages/resend"],
+    "@bangzi-dev/plugin-notifier-pagerduty": ["@bangzi-dev/plugin-notifier-pagerduty@workspace:packages/notifier-pagerduty"],
+
+    "@bangzi-dev/plugin-notifier-pushover": ["@bangzi-dev/plugin-notifier-pushover@workspace:packages/notifier-pushover"],
+
+    "@bangzi-dev/plugin-notifier-resend": ["@bangzi-dev/plugin-notifier-resend@workspace:packages/notifier-resend"],
+
+    "@bangzi-dev/plugin-notifier-serverchan": ["@bangzi-dev/plugin-notifier-serverchan@workspace:packages/notifier-serverchan"],
+
+    "@bangzi-dev/plugin-notifier-slack": ["@bangzi-dev/plugin-notifier-slack@workspace:packages/notifier-slack"],
+
+    "@bangzi-dev/plugin-notifier-smtp": ["@bangzi-dev/plugin-notifier-smtp@workspace:packages/notifier-smtp"],
+
+    "@bangzi-dev/plugin-notifier-telegram": ["@bangzi-dev/plugin-notifier-telegram@workspace:packages/notifier-telegram"],
+
+    "@bangzi-dev/plugin-notifier-wecom": ["@bangzi-dev/plugin-notifier-wecom@workspace:packages/notifier-wecom"],
 
     "@bangzi-dev/plugin-runtime": ["@bangzi-dev/plugin-runtime@workspace:runtime"],
-
-    "@bangzi-dev/plugin-serverchan": ["@bangzi-dev/plugin-serverchan@workspace:packages/serverchan"],
-
-    "@bangzi-dev/plugin-slack": ["@bangzi-dev/plugin-slack@workspace:packages/slack"],
-
-    "@bangzi-dev/plugin-smtp-notifier": ["@bangzi-dev/plugin-smtp-notifier@workspace:packages/smtp-notifier"],
-
-    "@bangzi-dev/plugin-telegram": ["@bangzi-dev/plugin-telegram@workspace:packages/telegram"],
 
     "@bangzi-dev/plugin-theme-aurora": ["@bangzi-dev/plugin-theme-aurora@workspace:packages/theme-aurora"],
 
     "@bangzi-dev/plugin-theme-paper": ["@bangzi-dev/plugin-theme-paper@workspace:packages/theme-paper"],
 
     "@bangzi-dev/plugin-theme-terminal": ["@bangzi-dev/plugin-theme-terminal@workspace:packages/theme-terminal"],
-
-    "@bangzi-dev/plugin-wecom": ["@bangzi-dev/plugin-wecom@workspace:packages/wecom"],
   }
 }

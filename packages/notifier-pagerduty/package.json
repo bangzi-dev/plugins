@@ -1,0 +1,32 @@
+{
+  "name": "@bangzi-dev/plugin-notifier-pagerduty",
+  "version": "1.0.1",
+  "description": "Bangzi notifier plugin for PagerDuty Events API v2 incidents",
+  "license": "Apache-2.0",
+  "author": "bangzi-dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bangzi-dev/plugins.git",
+    "directory": "packages/notifier-pagerduty"
+  },
+  "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pagerduty",
+  "main": "index.js",
+  "keywords": [
+    "bangzi",
+    "uptime",
+    "notification",
+    "notifier-pagerduty",
+    "on-call",
+    "incident"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "package.json",
+    "manifest.json",
+    "index.js",
+    "README.md",
+    "icon.svg"
+  ]
+}

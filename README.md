@@ -23,20 +23,20 @@ channel nobody shipped, and
 
 | id | kind | what it does |
 |---|---|---|
-| [bark](packages/bark) | notifier | Bark iOS push, the official server or a self-hosted one |
-| [aliyun-sms](packages/aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
-| [telegram](packages/telegram) | notifier | Telegram Bot API `sendMessage` |
-| [resend](packages/resend) | notifier | Email through the Resend API |
-| [smtp-notifier](packages/smtp-notifier) | notifier | Email through an operator-configured SMTP server |
-| [dingtalk](packages/dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
-| [feishu](packages/feishu) | notifier | Feishu custom bot with body signature |
-| [wecom](packages/wecom) | notifier | WeCom group robot, markdown or text |
-| [serverchan](packages/serverchan) | notifier | ServerChan push to WeChat |
-| [discord](packages/discord) | notifier | Discord incoming webhook, coloured embed |
-| [slack](packages/slack) | notifier | Slack incoming webhook, Block Kit blocks |
-| [pagerduty](packages/pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
-| [ntfy](packages/ntfy) | notifier | ntfy.sh topic publishing via the JSON API |
-| [pushover](packages/pushover) | notifier | Pushover app push, down alerts at high priority |
+| [notifier-bark](packages/notifier-bark) | notifier | Bark iOS push, the official server or a self-hosted one |
+| [notifier-aliyun-sms](packages/notifier-aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
+| [notifier-telegram](packages/notifier-telegram) | notifier | Telegram Bot API `sendMessage` |
+| [notifier-resend](packages/notifier-resend) | notifier | Email through the Resend API |
+| [notifier-smtp](packages/notifier-smtp) | notifier | Email through an operator-configured SMTP server |
+| [notifier-dingtalk](packages/notifier-dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
+| [notifier-feishu](packages/notifier-feishu) | notifier | Feishu custom bot with body signature |
+| [notifier-wecom](packages/notifier-wecom) | notifier | WeCom group robot, markdown or text |
+| [notifier-serverchan](packages/notifier-serverchan) | notifier | ServerChan push to WeChat |
+| [notifier-discord](packages/notifier-discord) | notifier | Discord incoming webhook, coloured embed |
+| [notifier-slack](packages/notifier-slack) | notifier | Slack incoming webhook, Block Kit blocks |
+| [notifier-pagerduty](packages/notifier-pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
+| [notifier-ntfy](packages/notifier-ntfy) | notifier | ntfy.sh topic publishing via the JSON API |
+| [notifier-pushover](packages/notifier-pushover) | notifier | Pushover app push, down alerts at high priority |
 | [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |
@@ -48,6 +48,28 @@ channel nobody shipped, and
 The `id` is the registry id and the npm suffix; the console prints each
 package's manifest `name` — `Bark Push`, `Feishu Custom Bot`,
 `WeCom Group Robot` — in whichever locale it is displaying.
+
+Official ids carry their kind as a prefix — `notifier-<brand>`,
+`check-<target>`, `theme-<style>` — and the directory, `manifest.id` and the
+npm name (`@bangzi-dev/plugin-<id>`) are the same string. The brand part is
+the service's official name lowercased with spaces and camelCase removed
+(`notifier-serverchan`, `notifier-pagerduty`); a platform brand with several
+channels appends the channel (`notifier-aliyun-sms`), and a generic protocol
+with no brand takes the protocol as the brand part (`notifier-smtp`). Ids
+are lowercase kebab-case, globally unique across kinds, and never carry an
+author, `bangzi` or a version. `validate` and the registry tests enforce
+the prefix and the official npm name in CI, so a misnamed package fails
+before it can be tagged. Community entries use the same id shape; only
+their npm name is free to be whatever their author owns.
+
+The display name is a separate, user-facing string: `manifest.name` (and its
+`i18n` mirrors) is `<Brand> <function>`, with the function word taken from
+the mechanism — `Push` for app-push services, `Bot` for bot APIs, `Group
+Robot` for group robots, `Webhook` for incoming webhooks, `Email` or `SMS`
+for mail/SMS channels. The brand keeps its official capitalisation
+(`PagerDuty`, `ServerChan`; `ntfy` is lowercase by its own styling), and a
+Chinese name keeps a foreign brand in Latin with the function translated
+(`Bark 推送`) or a domestic brand in full (`钉钉群机器人`).
 
 ## Themes
 
@@ -139,8 +161,8 @@ hand.
 **There is no scaffolder.** `scripts/` holds a bundler and two auditors, so the
 way to start is to copy the package of the kind you want and rename it:
 
-- a notifier: [`serverchan`](packages/serverchan) is the shortest at 105 lines,
-  or [`bark`](packages/bark) if you want the host-allowlist check and the failure
+- a notifier: [`notifier-serverchan`](packages/notifier-serverchan) is the shortest at 105 lines,
+  or [`notifier-bark`](packages/notifier-bark) if you want the host-allowlist check and the failure
   sentences below already in place;
 - a check: [`check-redis`](packages/check-redis), the smallest protocol;
 - a theme: [`theme-paper`](packages/theme-paper), which is a stylesheet, a
@@ -228,7 +250,7 @@ worker's own frame — `GoError: host: POST <url>: … at github.com/…worker�
 Each notifier therefore catches its single call and rethrows a sentence of its own:
 `<id>: could not reach <host>: <reason>`, where the reason is what follows Go's
 `Post "..."` wrapper. The four-line helper is duplicated per entry on purpose:
-pulling [`runtime/`](runtime/) into a notifier to share it grew `bark/index.js`
+pulling [`runtime/`](runtime/) into a notifier to share it grew `notifier-bark/index.js`
 from 3.5 KB to 18.6 KB, because that package ends in an object export and nothing
 in it can be tree-shaken.
 
@@ -251,11 +273,11 @@ understand rather than ignoring fields it has never been taught:
 
 `integrity` is `sha256:<hex>` over the **packed tarball npm serves** — not over
 this checkout. The two differ as soon as the working tree moves ahead of a
-release (the bark icon, for instance, was added after 1.1.0 shipped), so the pin
+release (the notifier-bark icon, for instance, was added after 1.1.0 shipped), so the pin
 is computed from the published artifact:
 
 ```bash
-bun run registry:pin bark   # one package, after publishing it
+bun run registry:pin notifier-bark   # one package, after publishing it
 bun run registry:pin        # every entry that is stale
 bun run check:integrity     # CI: download each published tarball and compare
 ```
@@ -340,7 +362,7 @@ The host ships one built-in channel, a templated webhook, and most services are
 already covered by it: anything that takes a fixed JSON `POST` with a token in
 the URL or the body is a template away from working, with no package to write, no
 review to wait for and nothing to install. A plugin earns its place doing what a
-template cannot — signing what it sends, which is why `dingtalk` and `feishu`
+template cannot — signing what it sends, which is why `notifier-dingtalk` and `notifier-feishu`
 exist; making a second call that needs the first one's answer; or reading the
 response closely enough to tell a refused token from an unreachable host.
 
@@ -357,7 +379,7 @@ entries nobody can tell apart is a coin flip handed to whoever is installing.
 
    ```json
    {
-     "id": "my-plugin",
+     "id": "notifier-my-plugin",
      "name": "My Plugin",
      "version": "1.0.0",
      "description": "One sentence.",
@@ -374,7 +396,7 @@ entries nobody can tell apart is a coin flip handed to whoever is installing.
    then appears in the marketplace, clearly marked as community-maintained and
    not reviewed by the Bangzi team.
 
-A `source: "community"` entry may add `"icon": "packages/my-plugin/icon.svg"`,
+A `source: "community"` entry may add `"icon": "packages/notifier-my-plugin/icon.svg"`,
 but the image itself has to be committed to this repository: the console only
 loads a market icon from the origin that served `registry.json`, so a link to
 your own repository would be refused. It may also add `"i18n"` with the same shape
@@ -397,7 +419,7 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
 4. Push the path tag `plugin-<id>/v<version>`, for example:
 
    ```bash
-   git tag plugin-dingtalk/v1.1.0 && git push origin plugin-dingtalk/v1.1.0
+   git tag plugin-notifier-dingtalk/v1.1.0 && git push origin plugin-notifier-dingtalk/v1.1.0
    ```
 
    The `Publish plugin` workflow builds that one package, validates the artifact,
@@ -437,7 +459,7 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
 4. Confirm the version is on npm before believing the release is missing:
 
    ```bash
-   curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-bark/1.1.0 | jq .version
+   curl -s https://registry.npmjs.org/@bangzi-dev%2Fplugin-notifier-bark/1.1.0 | jq .version
    ```
 
    Read the version document rather than the package's `latest`, and expect both
