@@ -109,18 +109,26 @@ function parseExtensions(parts: string[]): { starttls: boolean; auth: string[] }
   return { starttls, auth };
 }
 
-function authenticate(conn: HostNetConnection, config: Config, mechanisms: string[]): void {
-  if (!config.username && !config.password) return;
-  if (config.security !== 'tls' && config.security !== 'starttls') throw new Error('SMTP authentication requires TLS');
+// credentialsOf validates the credential rules before any dialing: a
+// plaintext connect to an implicit-TLS port (465) deadlocks against the
+// server's handshake until it gives up, surfacing as a hang rather than
+// this plainly worded refusal.
+function credentialsOf(config: Config): { username: string; password: string } | null {
+  if (!config.username && !config.password) return null;
+  if (config.security === 'none') throw new Error('SMTP authentication requires TLS');
   if (!config.username || !config.password) throw new Error('SMTP username and password must both be provided');
+  return { username: config.username, password: config.password };
+}
+
+function authenticate(conn: HostNetConnection, username: string, password: string, mechanisms: string[]): void {
   if (mechanisms.indexOf('PLAIN') >= 0) {
-    command(conn, 'AUTH PLAIN ' + b64('\x00' + config.username + '\x00' + config.password), [235]);
+    command(conn, 'AUTH PLAIN ' + b64('\x00' + username + '\x00' + password), [235]);
     return;
   }
   if (mechanisms.indexOf('LOGIN') >= 0) {
     command(conn, 'AUTH LOGIN', [334]);
-    command(conn, b64(config.username), [334]);
-    command(conn, b64(config.password), [235]);
+    command(conn, b64(username), [334]);
+    command(conn, b64(password), [235]);
     return;
   }
   throw new Error('SMTP server does not offer AUTH PLAIN or AUTH LOGIN');
@@ -167,6 +175,7 @@ function send(config: Config, event: BangziEvent): void {
   const recipients = config.to.split(',').map((value) => value.trim()).filter(Boolean);
   if (recipients.some((value) => /[\r\n<>]/.test(value))) throw new Error('smtp-notifier: recipient address is invalid');
   if (!recipients.length) throw new Error('smtp-notifier: at least one recipient is required');
+  const credentials = credentialsOf(config);
   const conn = host.net.connect({ host: config.host, port: config.port, tls: config.security === 'tls', timeoutMs: 10000 });
   try {
     expect(conn, [220]);
@@ -177,7 +186,7 @@ function send(config: Config, event: BangziEvent): void {
       conn.startTls({ serverName: config.host, timeoutMs: 10000 });
       extensions = parseExtensions(greet(conn, config));
     }
-    authenticate(conn, config, extensions.auth);
+    if (credentials) authenticate(conn, credentials.username, credentials.password, extensions.auth);
     command(conn, 'MAIL FROM:<' + config.from + '>', [250]);
     for (const recipient of recipients) command(conn, 'RCPT TO:<' + recipient + '>', [250, 251]);
     command(conn, 'DATA', [354]);
