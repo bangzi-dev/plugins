@@ -2,10 +2,15 @@
 //
 // This file is never loaded on its own: the host reads exactly one self-contained
 // script per plugin, so scripts/build.js bundles it into each package's index.js
-// with `bun build --format=cjs --target=browser`. The source is therefore written
-// as CommonJS (see the `export =` at the bottom) and is synchronous — the host
-// sandbox has no promises, no require and no entropy of its own, and the bundler
-// does not downlevel async functions.
+// with `bun build --format=cjs --target=browser`. The source publishes named ESM
+// exports (no top-level side effects) so the bundler can drop the helpers a given
+// plugin never calls: a plugin still takes it with
+// `import rt = require('@bangzi-dev/plugin-runtime')` and writes static `rt.xxx`
+// accesses, which Bun hoists to the named bindings and tree-shakes. A dynamic
+// access (`rt[name]`, `Object.keys(rt)`) would instead pull in the
+// `__toCommonJS` shim, which the build audit in scripts/build.js rejects. The
+// source is synchronous — the host sandbox has no promises, no require and no
+// entropy of its own, and the bundler does not downlevel async functions.
 //
 // Everything that speaks to the host goes through the injected `host` global. It
 // is a free variable on purpose: the bundle is evaluated as
@@ -24,15 +29,15 @@ type Bytes = number[];
 // A health check never legitimately reads megabytes from a peer. The cap turns a
 // hostile or confused server into an error instead of an out-of-memory kill, and
 // the reader enforces it for every protocol.
-const MAX_MESSAGE_BYTES = 1024 * 1024;
-const MAX_ROWS_LIMIT = 1000;
+export const MAX_MESSAGE_BYTES = 1024 * 1024;
+export const MAX_ROWS_LIMIT = 1000;
 // SCRAM servers may advertise any iteration count; past this the loop would be a
 // denial-of-service vector against the monitoring process itself.
-const MAX_SCRAM_ITERATIONS = 100000;
+export const MAX_SCRAM_ITERATIONS = 100000;
 const DEFAULT_TIMEOUT_MS = 10000;
 const MAX_TIMEOUT_MS = 30000;
 
-const HEX_ALPHABET = '0123456789abcdef';
+export const HEX_ALPHABET = '0123456789abcdef';
 
 // ---------------------------------------------------------------------------
 // Byte strings
@@ -40,13 +45,13 @@ const HEX_ALPHABET = '0123456789abcdef';
 
 // host.crypto takes one UTF-16 code unit per byte and refuses anything above 255,
 // so binary data has to be flattened before it is hashed or written.
-function byteString(bytes: Bytes): string {
+export function byteString(bytes: Bytes): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
   return out;
 }
 
-function utf8Encode(text: string): Bytes {
+export function utf8Encode(text: string): Bytes {
   const out: Bytes = [];
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);
@@ -66,7 +71,7 @@ function utf8Encode(text: string): Bytes {
   return out;
 }
 
-function utf8Decode(bytes: Bytes): string {
+export function utf8Decode(bytes: Bytes): string {
   let out = '';
   let i = 0;
   while (i < bytes.length) {
@@ -86,31 +91,31 @@ function utf8Decode(bytes: Bytes): string {
   return out;
 }
 
-function hexEncode(bytes: Bytes): string {
+export function hexEncode(bytes: Bytes): string {
   let out = '';
   for (let i = 0; i < bytes.length; i++) out += HEX_ALPHABET.charAt(bytes[i] >> 4) + HEX_ALPHABET.charAt(bytes[i] & 15);
   return out;
 }
 
-function hexDecode(hex: string): Bytes {
+export function hexDecode(hex: string): Bytes {
   const out: Bytes = [];
   for (let i = 0; i + 1 < hex.length; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
   return out;
 }
 
 // The host renders base64 as a byte string, protocol code works on byte arrays.
-function base64Encode(bytes: Bytes): string {
+export function base64Encode(bytes: Bytes): string {
   return host.crypto.base64encode(byteString(bytes));
 }
 
-function base64Decode(text: string): Bytes {
+export function base64Decode(text: string): Bytes {
   const bytes = host.crypto.base64decode(String(text));
   const out: Bytes = [];
   for (let i = 0; i < bytes.length; i++) out.push(bytes.charCodeAt(i));
   return out;
 }
 
-function xorBytes(a: Bytes, b: Bytes): Bytes {
+export function xorBytes(a: Bytes, b: Bytes): Bytes {
   const out: Bytes = [];
   for (let i = 0; i < a.length; i++) out.push(a[i] ^ (i < b.length ? b[i] : 0));
   return out;
@@ -119,7 +124,7 @@ function xorBytes(a: Bytes, b: Bytes): Bytes {
 // xorBytes reads past the end of the mask as zero, which is what a fixed-length
 // comparison wants. An authentication plugin that hides a password under a
 // shorter nonce has to replay the nonce instead, so the two stay separate.
-function xorCyclic(bytes: Bytes, key: Bytes): Bytes {
+export function xorCyclic(bytes: Bytes, key: Bytes): Bytes {
   if (!key || !key.length) throw new Error('xorCyclic: key must not be empty');
   const out: Bytes = [];
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i] ^ key[i % key.length]);
@@ -132,19 +137,19 @@ function xorCyclic(bytes: Bytes, key: Bytes): Bytes {
 
 // The hash functions take a byte string, the HMAC keys are byte arrays.
 
-function hmacBytes(key: Bytes, message: Bytes): Bytes {
+export function hmacBytes(key: Bytes, message: Bytes): Bytes {
   return hexDecode(host.crypto.hmacSha256(byteString(key), byteString(message), 'hex'));
 }
 
-function sha256Bytes(value: string): Bytes {
+export function sha256Bytes(value: string): Bytes {
   return hexDecode(host.crypto.sha256(value, 'hex'));
 }
 
-function sha1Bytes(value: string): Bytes {
+export function sha1Bytes(value: string): Bytes {
   return hexDecode(host.crypto.sha1(value, 'hex'));
 }
 
-function md5Hex(value: string): string {
+export function md5Hex(value: string): string {
   return host.crypto.md5(value, 'hex');
 }
 
@@ -152,7 +157,7 @@ function md5Hex(value: string): string {
 // ciphertext bytes. The hash names the caller's protocol rather than defaulting
 // to the strongest option, because a server that checks SHA-1 cannot be upgraded
 // from here — it would only produce bytes it refuses.
-function rsaEncrypt(publicKeyPem: string, bytes: Bytes, hashName: 'sha1' | 'sha256'): Bytes {
+export function rsaEncrypt(publicKeyPem: string, bytes: Bytes, hashName: 'sha1' | 'sha256'): Bytes {
   const cipher = host.crypto.rsaEncrypt(String(publicKeyPem), byteString(bytes), hashName, 'base64');
   return base64Decode(cipher);
 }
@@ -166,7 +171,7 @@ function rsaEncrypt(publicKeyPem: string, bytes: Bytes, hashName: 'sha1' | 'sha2
 // text and nothing else. The check belongs here so the wording stays the same
 // across packages; the advice belongs to the caller, which knows which account
 // type or configuration field is in reach.
-function requireHostApi(available: unknown, capability: string, advice: string): void {
+export function requireHostApi(available: unknown, capability: string, advice: string): void {
   if (available) return;
   throw new Error('this bangzi does not provide ' + capability + ' — ' + advice);
 }
@@ -174,7 +179,7 @@ function requireHostApi(available: unknown, capability: string, advice: string):
 // Upgrade an already-open connection, which is how a protocol that negotiates
 // encryption in band gets it. `field` names the configuration option that asked
 // for the upgrade, so the message can point at the one thing to turn off.
-function startTls(conn: HostNetConnection, options: HostNetStartTlsOptions, field: string): HostNetTLSInfo {
+export function startTls(conn: HostNetConnection, options: HostNetStartTlsOptions, field: string): HostNetTLSInfo {
   requireHostApi(
     typeof conn.startTls === 'function',
     'a TLS upgrade on an open connection',
@@ -220,7 +225,7 @@ function hostCall<T>(what: string, run: () => T): T {
 // address, so the reason is the whole sentence; the calls on the handle it returns do
 // not, so the handle is wrapped and adds it. `startTls` is copied only when the host
 // has it, so a caller's `requireHostApi` probe still sees the gap on an older bangzi.
-function connect(options: HostNetConnectOptions): HostNetConnection {
+export function connect(options: HostNetConnectOptions): HostNetConnection {
   const label = options.host + ':' + options.port;
   let conn: HostNetConnection;
   try {
@@ -255,27 +260,27 @@ function connect(options: HostNetConnectOptions): HostNetConnection {
 // rows are big-endian while their packet headers are little-endian, and MongoDB
 // is little-endian throughout. A bare readInt32 invites the wrong copy.
 
-function readInt32BE(bytes: Bytes, offset: number): number {
+export function readInt32BE(bytes: Bytes, offset: number): number {
   return (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 }
 
-function readUint32BE(bytes: Bytes, offset: number): number {
+export function readUint32BE(bytes: Bytes, offset: number): number {
   return readInt32BE(bytes, offset) >>> 0;
 }
 
-function readInt32LE(bytes: Bytes, offset: number): number {
+export function readInt32LE(bytes: Bytes, offset: number): number {
   return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
 }
 
-function readUint32LE(bytes: Bytes, offset: number): number {
+export function readUint32LE(bytes: Bytes, offset: number): number {
   return readInt32LE(bytes, offset) >>> 0;
 }
 
-function readInt64LE(bytes: Bytes, offset: number): number {
+export function readInt64LE(bytes: Bytes, offset: number): number {
   return readInt32LE(bytes, offset + 4) * 4294967296 + readUint32LE(bytes, offset);
 }
 
-function readDoubleLE(bytes: Bytes, offset: number): number {
+export function readDoubleLE(bytes: Bytes, offset: number): number {
   const low = readUint32LE(bytes, offset);
   const high = readUint32LE(bytes, offset + 4);
   const sign = high & 0x80000000 ? -1 : 1;
@@ -286,19 +291,19 @@ function readDoubleLE(bytes: Bytes, offset: number): number {
   return sign * (mantissa + 4503599627370496) * Math.pow(2, exponent - 1075);
 }
 
-function pushUint32BE(out: Bytes, value: number): void {
+export function pushUint32BE(out: Bytes, value: number): void {
   out.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
 }
 
-function pushUint32LE(out: Bytes, value: number): void {
+export function pushUint32LE(out: Bytes, value: number): void {
   out.push(value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff);
 }
 
-function int32LE(value: number): Bytes {
+export function int32LE(value: number): Bytes {
   return [value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff];
 }
 
-function pushCString(out: Bytes, text: string): void {
+export function pushCString(out: Bytes, text: string): void {
   const bytes = utf8Encode(text);
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i]);
   out.push(0);
@@ -307,7 +312,7 @@ function pushCString(out: Bytes, text: string): void {
 // A configuration field the console renders as a one-line input cannot carry the
 // line breaks a PEM needs, and pasting into one drops them silently, so an
 // escaped newline is taken as the spelling of one.
-function normalizePem(text: string): string {
+export function normalizePem(text: string): string {
   return String(text).replace(/\\n/g, '\n');
 }
 
@@ -338,7 +343,7 @@ interface Cursor {
   cstr(): string;
 }
 
-function createCursor(bytes: Bytes): Cursor {
+export function createCursor(bytes: Bytes): Cursor {
   let offset = 0;
 
   function take(count: number): Bytes {
@@ -370,7 +375,7 @@ function createCursor(bytes: Bytes): Cursor {
 
 // Trailing NUL padding shows up on auth data and on the terminator of a string
 // list, where the count that follows it is the length without the padding.
-function trimTrailingNul(bytes: Bytes): Bytes {
+export function trimTrailingNul(bytes: Bytes): Bytes {
   const out = bytes.slice();
   while (out.length > 0 && out[out.length - 1] === 0) out.pop();
   return out;
@@ -387,7 +392,7 @@ interface PacketReader {
   readExact(n: number): Bytes | null;
 }
 
-function createReader(conn: HostNetConnection, opts?: { maxBufferBytes?: number }): PacketReader {
+export function createReader(conn: HostNetConnection, opts?: { maxBufferBytes?: number }): PacketReader {
   const cap = (opts && opts.maxBufferBytes) || MAX_MESSAGE_BYTES;
   let buffer: Bytes = [];
   let offset = 0;
@@ -438,7 +443,7 @@ function createReader(conn: HostNetConnection, opts?: { maxBufferBytes?: number 
 
 // A target arrives as "host", "host:port" or a URL-ish string with credentials
 // and a path that the check does not use. IPv6 has to stay bracket-aware.
-function parseTarget(target: string, defaultPort: number): { host: string; port: number } {
+export function parseTarget(target: string, defaultPort: number): { host: string; port: number } {
   let text = String(target || '').trim();
   const scheme = text.indexOf('://');
   if (scheme >= 0) text = text.slice(scheme + 3);
@@ -468,7 +473,7 @@ function parseTarget(target: string, defaultPort: number): { host: string; port:
 
 // The scheduler gives a plugin its deadline; a check that outlives it is killed
 // anyway, so clamping keeps the timeout honest instead of optimistic.
-function clampTimeoutMs(ctx: { timeoutMs?: number } | null | undefined): number {
+export function clampTimeoutMs(ctx: { timeoutMs?: number } | null | undefined): number {
   return Math.min((ctx && ctx.timeoutMs) || DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
 }
 
@@ -479,7 +484,7 @@ function clampTimeoutMs(ctx: { timeoutMs?: number } | null | undefined): number 
 // The math is shared, the envelope is not: PostgreSQL carries these strings in
 // plain 'p' messages, MongoDB wraps them in BSON OP_MSG commands.
 
-function parseScram(text: string): Record<string, string> {
+export function parseScram(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   const parts = text.split(',');
   for (let i = 0; i < parts.length; i++) {
@@ -490,7 +495,7 @@ function parseScram(text: string): Record<string, string> {
 }
 
 // PBKDF2 with a single 32-byte block: U1 = HMAC(pw, salt || INT32BE(1)).
-function pbkdf2Sha256(password: Bytes, salt: Bytes, iterations: number): Bytes {
+export function pbkdf2Sha256(password: Bytes, salt: Bytes, iterations: number): Bytes {
   let u = hmacBytes(password, salt.concat([0, 0, 0, 1]));
   const out = u.slice();
   for (let i = 1; i < iterations; i++) {
@@ -501,14 +506,14 @@ function pbkdf2Sha256(password: Bytes, salt: Bytes, iterations: number): Bytes {
 }
 
 // RFC 5802 escapes "=" and "," inside the SASL username.
-function escapeSaslName(name: string): string {
+export function escapeSaslName(name: string): string {
   return String(name).replace(/=/g, '=3D').replace(/,/g, '=2C');
 }
 
 // 18 bytes render as 24 unpadded base64 characters, and the base64 alphabet is
 // legal in a nonce — only comma and colon are not. The sandbox has no entropy of
 // its own, so this has to come from the host.
-function scramNonce(): string {
+export function scramNonce(): string {
   return host.crypto.randomBytes(18);
 }
 
@@ -522,7 +527,7 @@ interface ScramState {
 
 // state is { clientNonce, clientFirstBare }. Returns the client-final message
 // without proof, the raw proof bytes and the signature the server must echo.
-function scramFinal(state: ScramState, serverFirst: string, password: string): {
+export function scramFinal(state: ScramState, serverFirst: string, password: string): {
   withoutProof: string;
   clientProof: Bytes;
   serverSignature: Bytes;
@@ -568,7 +573,7 @@ interface AssertionConfig {
   expectValue?: string | number | null;
 }
 
-function compare(actual: unknown, operator: string, expected: string): boolean {
+export function compare(actual: unknown, operator: string, expected: string): boolean {
   const text = actual === null || actual === undefined ? '' : String(actual);
   switch (operator) {
     case 'eq':
@@ -598,7 +603,7 @@ function compare(actual: unknown, operator: string, expected: string): boolean {
 
 // Asserts on the first row only: a bounded query has one interesting row, and
 // silently checking row 0 of many would make a passing check meaningless.
-function evaluateAssertion(config: AssertionConfig, result: QueryResult): { ok: boolean; detail: string } {
+export function evaluateAssertion(config: AssertionConfig, result: QueryResult): { ok: boolean; detail: string } {
   if (result.rows.length === 0) return { ok: false, detail: 'query returned no rows' };
 
   const row = result.rows[0];
@@ -624,66 +629,3 @@ function evaluateAssertion(config: AssertionConfig, result: QueryResult): { ok: 
     detail: 'column ' + wanted + ' = ' + shown + ' (expected ' + operator + ' ' + (expected === '' ? '""' : expected) + ')',
   };
 }
-
-// The public surface a check plugin sees through `require(...)`.
-const runtime = {
-  MAX_MESSAGE_BYTES: MAX_MESSAGE_BYTES,
-  MAX_ROWS_LIMIT: MAX_ROWS_LIMIT,
-  MAX_SCRAM_ITERATIONS: MAX_SCRAM_ITERATIONS,
-  HEX_ALPHABET: HEX_ALPHABET,
-
-  byteString: byteString,
-  utf8Encode: utf8Encode,
-  utf8Decode: utf8Decode,
-  hexEncode: hexEncode,
-  hexDecode: hexDecode,
-  base64Encode: base64Encode,
-  base64Decode: base64Decode,
-  xorBytes: xorBytes,
-  xorCyclic: xorCyclic,
-
-  hmacBytes: hmacBytes,
-  sha256Bytes: sha256Bytes,
-  sha1Bytes: sha1Bytes,
-  md5Hex: md5Hex,
-  rsaEncrypt: rsaEncrypt,
-
-  readInt32BE: readInt32BE,
-  readUint32BE: readUint32BE,
-  readInt32LE: readInt32LE,
-  readUint32LE: readUint32LE,
-  readInt64LE: readInt64LE,
-  readDoubleLE: readDoubleLE,
-  pushUint32BE: pushUint32BE,
-  pushUint32LE: pushUint32LE,
-  int32LE: int32LE,
-  pushCString: pushCString,
-  normalizePem: normalizePem,
-
-  createReader: createReader,
-  createCursor: createCursor,
-  trimTrailingNul: trimTrailingNul,
-  requireHostApi: requireHostApi,
-  startTls: startTls,
-  connect: connect,
-  parseTarget: parseTarget,
-  clampTimeoutMs: clampTimeoutMs,
-
-  parseScram: parseScram,
-  pbkdf2Sha256: pbkdf2Sha256,
-  escapeSaslName: escapeSaslName,
-  scramNonce: scramNonce,
-  scramFinal: scramFinal,
-
-  compare: compare,
-  evaluateAssertion: evaluateAssertion,
-};
-
-// `export =` is how TypeScript spells the CommonJS assignment this file needs:
-// both the bundler and the test's transpile step lower it to
-// `module.exports = runtime`. A bare `module.exports = {}` statement would leave
-// the file looking like a script to a type reader, so a plugin's `require()` of it
-// resolved to nothing, and an ESM `export` would resolve to a namespace that a
-// CommonJS entry cannot require at all — the bundler quietly turns that
-// `require()` into `{}`.
-export = runtime;

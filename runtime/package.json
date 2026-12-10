@@ -10,5 +10,6 @@
     "url": "https://github.com/bangzi-dev/plugins.git",
     "directory": "runtime"
   },
-  "main": "index.ts"
+  "main": "index.ts",
+  "sideEffects": false
 }
