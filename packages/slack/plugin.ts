@@ -83,11 +83,14 @@ function hostErrorReason(cause: unknown): string {
 
 function send(event: BangziEvent, config: SlackConfig): { ok: boolean } {
   const text = buildText(event);
+  // Slack caps a section block's text at 3000 characters; the plain-text
+  // fallback above the blocks carries the untruncated rendering.
+  const sectionText = text.length > 3000 ? text.slice(0, 2999) + '…' : text;
   const body: SlackBody = {
     text: text,
     blocks: [
       { type: 'header', text: { type: 'plain_text', text: headerText(buildTitle(event)) } },
-      { type: 'section', text: { type: 'mrkdwn', text: text } },
+      { type: 'section', text: { type: 'mrkdwn', text: sectionText } },
     ],
   };
   // Legacy incoming webhooks honour a channel override; app-installed

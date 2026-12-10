@@ -72,22 +72,28 @@ function buildText(event: BangziEvent): string {
   return lines.join('\n');
 }
 
+// Discord caps embed titles at 256 characters and descriptions at 4096;
+// a long monitor name or error must truncate rather than fail the delivery.
+function truncate(text: string, limit: number): string {
+  return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+}
+
 function buildEmbed(event: BangziEvent): DiscordEmbed {
   const monitor: BangziMonitor = event.monitor || {};
   if (event.type === 'test') {
-    return { title: 'Bangzi test notification', description: buildText(event), color: 3447003, timestamp: event.occurredAt };
+    return { title: 'Bangzi test notification', description: truncate(buildText(event), 4096), color: 3447003, timestamp: event.occurredAt };
   }
   if (event.type === 'down') {
     return {
-      title: '🔴 DOWN: ' + monitor.name + ' is unreachable',
-      description: buildText(event),
+      title: truncate('🔴 DOWN: ' + monitor.name + ' is unreachable', 256),
+      description: truncate(buildText(event), 4096),
       color: 15158332,
       timestamp: event.occurredAt,
     };
   }
   return {
-    title: '🟢 RECOVERED: ' + monitor.name + ' is back up',
-    description: buildText(event),
+    title: truncate('🟢 RECOVERED: ' + monitor.name + ' is back up', 256),
+    description: truncate(buildText(event), 4096),
     color: 3066993,
     timestamp: event.occurredAt,
   };

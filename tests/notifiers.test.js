@@ -325,6 +325,34 @@ describe('discord', () => {
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).embeds[0].title).toContain('test notification');
   });
+
+  test('a transport failure never leaks the webhook token', () => {
+    const { plugin } = setup('discord', {
+      http: {
+        handler: () => {
+          throw new Error('Post "https://discord.com/api/webhooks/123456789/abcDEF_token-1": dial tcp: i/o timeout');
+        },
+      },
+    });
+    let caught = null;
+    try {
+      plugin.notify(EVENT, { webhookUrl: HOOK });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).not.toBeNull();
+    expect(caught.message).toContain('could not reach discord.com: dial tcp: i/o timeout');
+    expect(caught.message).not.toContain('abcDEF_token-1');
+  });
+
+  test('a long monitor name is truncated to the embed title limit', () => {
+    const { host, plugin } = setup('discord', { http: { responses: [{ status: 204, body: '' }] } });
+    const event = Object.assign({}, EVENT, { monitor: Object.assign({}, EVENT.monitor, { name: 'x'.repeat(300) }) });
+    plugin.notify(event, { webhookUrl: HOOK });
+    const title = JSON.parse(request(host).body).embeds[0].title;
+    expect(title.length).toBeLessThanOrEqual(256);
+    expect(title.endsWith('…')).toBe(true);
+  });
 });
 
 describe('slack', () => {
@@ -370,6 +398,38 @@ describe('slack', () => {
     const result = plugin.test({ webhookUrl: HOOK });
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).text).toContain('test notification');
+  });
+
+  test('a transport failure never leaks the webhook secret', () => {
+    const { plugin } = setup('slack', {
+      http: {
+        handler: () => {
+          throw new Error('Post "https://hooks.slack.com/services/T000/B000/xxxxSECRET": dial tcp: i/o timeout');
+        },
+      },
+    });
+    let caught = null;
+    try {
+      plugin.notify(EVENT, { webhookUrl: HOOK });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).not.toBeNull();
+    expect(caught.message).toContain('could not reach hooks.slack.com: dial tcp: i/o timeout');
+    expect(caught.message).not.toContain('xxxxSECRET');
+  });
+
+  test('header and section blocks respect Slack length limits', () => {
+    const { host, plugin } = setup('slack', ok('ok'));
+    const event = Object.assign({}, EVENT, {
+      monitor: Object.assign({}, EVENT.monitor, { name: 'y'.repeat(200) }),
+      check: Object.assign({}, EVENT.check, { error: 'e'.repeat(4000) }),
+    });
+    plugin.notify(event, { webhookUrl: HOOK });
+    const body = JSON.parse(request(host).body);
+    expect(body.blocks[0].text.text.length).toBeLessThanOrEqual(150);
+    expect(body.blocks[1].text.text.length).toBeLessThanOrEqual(3000);
+    expect(body.blocks[1].text.text.endsWith('…')).toBe(true);
   });
 });
 
@@ -424,6 +484,19 @@ describe('pagerduty', () => {
     expect(body.event_action).toBe('change');
     expect(body.dedup_key).toBe('bangzi:test');
   });
+
+  test('without a monitor id the dedup key falls back to name and URL, stably', () => {
+    const { host, plugin } = setup('pagerduty', {
+      http: { responses: [ACCEPTED.http.responses[0], ACCEPTED.http.responses[0]] },
+    });
+    const bare = { name: 'API', url: 'https://api.example.com', kind: 'http' };
+    plugin.notify(Object.assign({}, EVENT, { monitor: bare }), { integrationKey: 'KEY123' });
+    plugin.notify(Object.assign({}, EVENT, { type: 'up', monitor: bare }), { integrationKey: 'KEY123' });
+    const bodies = host.mock.requests.map((r) => JSON.parse(r.body));
+    expect(bodies[0].dedup_key).toBe('bangzi:API:https:--api.example.com');
+    expect(bodies[1].dedup_key).toBe(bodies[0].dedup_key);
+    expect(bodies[1].event_action).toBe('resolve');
+  });
 });
 
 describe('aliyun-sms', () => {
@@ -477,6 +550,21 @@ describe('aliyun-sms', () => {
     expect(() => plugin.notify(EVENT, Object.assign({}, CONFIG, { phoneNumbers: ' , ' }))).toThrow(/at least one phone number/);
     expect(host.mock.requests.length).toBe(0);
   });
+
+  test('signing survives non-ASCII sign names, monitor names and URL punctuation', () => {
+    const { host, plugin } = setup('aliyun-sms', ok('{"Code":"OK"}'));
+    const event = Object.assign({}, EVENT, {
+      monitor: { id: 'm1', name: 'API 服务 🚀', url: 'https://api.example.com/health?a=1&b=two words', kind: 'http' },
+    });
+    plugin.notify(event, Object.assign({}, CONFIG, { signName: 'Bangzi监控报警' }));
+
+    const params = Object.fromEntries(new URL(request(host).url).searchParams.entries());
+    expect(JSON.parse(params.TemplateParam).name).toBe('API 服务 🚀');
+    const signed = Object.keys(params).filter((k) => k !== 'Signature').sort();
+    const canonical = signed.map((k) => enc(k) + '=' + enc(params[k])).join('&');
+    const expected = nodeCrypto.createHmac('sha1', 'secretvalue&').update('POST&%2F&' + enc(canonical)).digest('base64');
+    expect(params.Signature).toBe(expected);
+  });
 });
 
 describe('ntfy', () => {
@@ -519,6 +607,11 @@ describe('ntfy', () => {
     const result = plugin.test({ topic: 'bangzi-alerts' });
     expect(result.ok).toBe(true);
     expect(JSON.parse(request(host).body).title).toContain('test notification');
+  });
+
+  test('a 200 that is not a published message throws', () => {
+    const { plugin } = setup('ntfy', { http: { responses: [{ status: 200, body: '{"event":"keepalive"}' }] } });
+    expect(() => plugin.notify(EVENT, { topic: 'bangzi-alerts' })).toThrow(/unknown error \(HTTP 200\)/);
   });
 });
 

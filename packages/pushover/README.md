@@ -26,6 +26,8 @@ and tests at normal priority (0).
   High priority (1) already bypasses quiet hours on most configurations.
 - The credentials ride in the form body, never in the URL, so failure
   messages can name the endpoint without leaking them.
+- Package icon: [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
+  (Apache-2.0), viewBox widened to match the other official marks.
 
 ## Testing
 

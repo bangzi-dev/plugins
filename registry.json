@@ -230,7 +230,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:04a564159f2d89b81f047945f3161038705eebde8c54129bfdbbc1f44d8c0185",
+      "integrity": "sha256:fdd3f53cf54a699ec5a29e1aa3c3c0651a6b7eaa97ea921873fce7b78c9a4e42",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/discord",
       "icon": "packages/discord/icon.svg"
     },
@@ -358,7 +358,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:5790054c54e6c320f175d9d7130934f331bf1328454e084e357dad7c56c9b609",
+      "integrity": "sha256:226a75ff767c6d6d211571b3bef02123467e40228a6ee8f6ae414f17a2b3fca8",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pushover",
       "icon": "packages/pushover/icon.svg"
     },
@@ -458,7 +458,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:148ded06d754e21c480cdd09dd4fa23197589b6de1e1c64dc35ebb40b87ebfa7",
+      "integrity": "sha256:4670eb3dffb07df29e9f33716e6e6e54b16ae103008e76567d5caf5769b99149",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/slack",
       "icon": "packages/slack/icon.svg"
     },

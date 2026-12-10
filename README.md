@@ -27,6 +27,7 @@ channel nobody shipped, and
 | [aliyun-sms](packages/aliyun-sms) | notifier | Alibaba Cloud SMS, HMAC-SHA1 signed SendSms |
 | [telegram](packages/telegram) | notifier | Telegram Bot API `sendMessage` |
 | [resend](packages/resend) | notifier | Email through the Resend API |
+| [smtp-notifier](packages/smtp-notifier) | notifier | Email through an operator-configured SMTP server |
 | [dingtalk](packages/dingtalk) | notifier | DingTalk group robot, signing or custom-keyword mode |
 | [feishu](packages/feishu) | notifier | Feishu custom bot with body signature |
 | [wecom](packages/wecom) | notifier | WeCom group robot, markdown or text |
