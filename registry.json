@@ -329,6 +329,40 @@
       "icon": "packages/pagerduty/icon.svg"
     },
     {
+      "id": "pushover",
+      "name": "Pushover",
+      "version": "1.0.0",
+      "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
+      "i18n": {
+        "zh": {
+          "name": "Pushover 推送",
+          "description": "把可用性告警推送到 iOS 和 Android 的 Pushover 应用，故障告警为高优先级",
+          "config": {
+            "apiToken": {
+              "title": "应用令牌",
+              "description": "在 pushover.net 为应用创建的 API Token"
+            },
+            "userKey": {
+              "title": "用户密钥",
+              "description": "Pushover 账号页显示的用户密钥（User Key）"
+            },
+            "device": {
+              "title": "设备名",
+              "description": "可选；只推送到该设备，例如 iphone15"
+            }
+          }
+        }
+      },
+      "author": "bangzi-dev",
+      "npmPackage": "@bangzi-dev/plugin-pushover",
+      "source": "official",
+      "kind": "notifier",
+      "hostApiVersion": "^1.0.0",
+      "integrity": "sha256:5790054c54e6c320f175d9d7130934f331bf1328454e084e357dad7c56c9b609",
+      "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/pushover",
+      "icon": "packages/pushover/icon.svg"
+    },
+    {
       "id": "resend",
       "name": "Resend",
       "version": "1.1.0",

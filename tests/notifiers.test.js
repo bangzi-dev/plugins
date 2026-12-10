@@ -521,3 +521,49 @@ describe('ntfy', () => {
     expect(JSON.parse(request(host).body).title).toContain('test notification');
   });
 });
+
+describe('pushover', () => {
+  const ACCEPTED = { http: { responses: [{ status: 200, body: '{"status":1,"request":"req123"}' }] } };
+  const CONFIG = { apiToken: 'appTOKEN', userKey: 'userKEY' };
+
+  test('a down alert posts a form body at high priority', () => {
+    const { host, plugin } = setup('pushover', ACCEPTED);
+    const result = plugin.notify(EVENT, CONFIG);
+    expect(result).toEqual({ ok: true });
+
+    const req = request(host);
+    expect(req.url).toBe('https://api.pushover.net/1/messages.json');
+    expect(req.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+    const form = Object.fromEntries(new URLSearchParams(req.body).entries());
+    expect(form.token).toBe('appTOKEN');
+    expect(form.user).toBe('userKEY');
+    expect(form.title).toContain('DOWN: API');
+    expect(form.message).toContain('bad gateway');
+    expect(form.priority).toBe('1');
+    expect(form.device).toBeUndefined();
+  });
+
+  test('recovery is normal priority and a device narrows delivery', () => {
+    const { host, plugin } = setup('pushover', ACCEPTED);
+    plugin.notify(Object.assign({}, EVENT, { type: 'up' }), Object.assign({}, CONFIG, { device: 'iphone15' }));
+    const form = Object.fromEntries(new URLSearchParams(request(host).body).entries());
+    expect(form.priority).toBe('0');
+    expect(form.device).toBe('iphone15');
+  });
+
+  test('a Pushover rejection throws with its errors', () => {
+    const { plugin } = setup('pushover', {
+      http: { responses: [{ status: 400, body: '{"errors":["application token is invalid"],"status":0}' }] },
+    });
+    expect(() => plugin.notify(EVENT, CONFIG)).toThrow(/application token is invalid \(HTTP 400\)/);
+  });
+
+  test('test() sends a test message', () => {
+    const { host, plugin } = setup('pushover', ACCEPTED);
+    const result = plugin.test(CONFIG);
+    expect(result.ok).toBe(true);
+    const form = Object.fromEntries(new URLSearchParams(request(host).body).entries());
+    expect(form.title).toContain('test notification');
+    expect(form.priority).toBe('0');
+  });
+});

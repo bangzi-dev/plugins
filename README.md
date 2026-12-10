@@ -35,6 +35,7 @@ channel nobody shipped, and
 | [slack](packages/slack) | notifier | Slack incoming webhook, Block Kit blocks |
 | [pagerduty](packages/pagerduty) | notifier | PagerDuty Events API v2 incidents, trigger/resolve pair |
 | [ntfy](packages/ntfy) | notifier | ntfy.sh topic publishing via the JSON API |
+| [pushover](packages/pushover) | notifier | Pushover app push, down alerts at high priority |
 | [check-mysql](packages/check-mysql) | check | MySQL / MariaDB: handshake, auth, query, assertion |
 | [check-postgres](packages/check-postgres) | check | PostgreSQL: startup, MD5 / SCRAM-SHA-256, simple query |
 | [check-redis](packages/check-redis) | check | Redis: RESP, AUTH, PING, assertion command |
