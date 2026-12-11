@@ -1,0 +1,43 @@
+name: Purge index cache
+
+# The market index reaches installed instances through jsDelivr's @main
+# alias, which caches both the branch-to-commit mapping and the file
+# itself (s-maxage=43200). Without a purge, a registry.json merged to
+# main can take up to twelve hours to reach the market page — and a
+# rename like the notifier-* migration leaves the cached index pointing
+# at package names that no longer exist on npm. Purging on the push
+# that changes registry.json collapses that lag to seconds; the
+# endpoint answers for both jsDelivr providers and needs no auth.
+#
+# Note this only clears shared caches. A browser that fetched the
+# index directly holds it under max-age=604800 until it revalidates,
+# which is why the host fetches the index server-side and marks its
+# market API no-store; see the README's publishing section.
+
+on:
+  push:
+    branches: [main]
+    paths: ['registry.json']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Purge the jsDelivr @main cache for registry.json
+        run: |
+          url='https://purge.jsdelivr.net/gh/bangzi-dev/plugins@main/registry.json'
+          for attempt in 1 2 3 4 5; do
+            echo "purge attempt $attempt"
+            if curl -fsS "$url" | tee /tmp/purge.json | grep -q '"status": "finished"'; then
+              cat /tmp/purge.json
+              echo
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "purge did not finish:"
+          cat /tmp/purge.json
+          exit 1

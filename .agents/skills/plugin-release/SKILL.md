@@ -198,8 +198,12 @@ The three answers separate the remaining cases. raw is never cached, so it says
 whether `main` actually carries the bump. A commit-pinned jsDelivr URL is the file
 itself, and it goes fresh as soon as anyone asks for that commit — while the
 `@main` **alias** is a branch-to-commit mapping jsDelivr holds for up to twelve
-hours (`s-maxage=43200`). So a stale `@main` beside a fresh sha means the release
-is fully out and only the alias is waiting: nothing to fix, and an instance whose
+hours (`s-maxage=43200`). The `Purge index cache` workflow clears that alias
+whenever a push to `main` changes `registry.json`, so a stale `@main` now
+usually means the purge run failed or was throttled — rerun it (it also takes
+`workflow_dispatch`) before writing the lag off as cache. Either way the
+release is fully out and only the alias is waiting: nothing to fix in the
+release itself, and an instance whose
 `indexUrl` setting points at raw GitHub or a pinned commit already shows the new
 versions.
 
