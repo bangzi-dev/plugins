@@ -1,0 +1,81 @@
+{
+  "id": "check-redis",
+  "name": "Redis Check",
+  "kind": "check",
+  "hostApiVersion": "^1.0.0",
+  "description": "Check a Redis server over RESP: optional AUTH (including the ACL user form), PING and an optional assertion command",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "ACL username",
+        "description": "Leave empty for the legacy password-only AUTH"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "database": {
+        "type": "integer",
+        "title": "Database index",
+        "description": "Optional; sent as SELECT after authentication"
+      },
+      "tlsMode": {
+        "type": "string",
+        "title": "TLS",
+        "enum": [
+          "off",
+          "required",
+          "verify-ca",
+          "verify-full"
+        ],
+        "default": "off",
+        "description": "off connects plaintext; required encrypts without checking the certificate (what a self-signed redis TLS listener allows); verify-* authenticate the certificate, which wants tlsRootCert for a private CA. Needs bangzi 1.2"
+      },
+      "tlsRootCert": {
+        "type": "string",
+        "title": "TLS CA certificate",
+        "description": "PEM bundle the server certificate must build to; replaces the system trust store so a private CA works. Used by verify-ca and verify-full. A single-line field cannot hold the line breaks, so write them as \\n if pasting fails"
+      },
+      "tlsServerName": {
+        "type": "string",
+        "title": "TLS server name",
+        "description": "The identity the certificate is checked against; defaults to the monitor target host, so set it when you dial an address while the server presents a name"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": [
+          "ping",
+          "assert"
+        ],
+        "default": "ping",
+        "description": "ping runs PING; assert runs your own command and compares the reply"
+      },
+      "command": {
+        "type": "string",
+        "title": "Assertion command",
+        "description": "Space-separated Redis command, e.g. GET health:status"
+      },
+      "expectReply": {
+        "type": "string",
+        "title": "Expected reply",
+        "description": "Compared against the reply rendered as text"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "Redis 检查",
+      "description": "以 RESP 协议检查 Redis：可选 AUTH（含 ACL 用户名形式）、PING 与可选的断言命令"
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

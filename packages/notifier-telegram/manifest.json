@@ -29,11 +29,16 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-telegram",
   "entry": "index.js",
   "permissions": {
-    "network": ["api.telegram.org"]
+    "network": [
+      "api.telegram.org"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["botToken", "chatId"],
+    "required": [
+      "botToken",
+      "chatId"
+    ],
     "properties": {
       "botToken": {
         "type": "string",
@@ -49,7 +54,11 @@
       "parseMode": {
         "type": "string",
         "title": "Parse mode",
-        "enum": ["none", "Markdown", "HTML"],
+        "enum": [
+          "none",
+          "Markdown",
+          "HTML"
+        ],
         "default": "none",
         "description": "Formatting applied by Telegram; none sends plain text"
       }

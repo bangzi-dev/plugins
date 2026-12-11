@@ -4,7 +4,18 @@ const { test, expect, describe } = require('bun:test');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { bundle, auditBundle, sourceBackedPackages, sourceFileFor, bannerFor, SOURCE_FILES, ARTIFACT_FILE } = require('../scripts/build.js');
+const {
+  bundle,
+  auditBundle,
+  manifestFor,
+  packageIds,
+  sourceBackedPackages,
+  sourceFileFor,
+  bannerFor,
+  SOURCE_FILES,
+  ARTIFACT_FILE,
+  MANIFEST_FILE,
+} = require('../scripts/build.js');
 
 const PACKAGES = path.join(__dirname, '..', 'packages');
 
@@ -40,6 +51,27 @@ describe('generated bundles', () => {
       // must stay out of the tarball.
       expect(pkg.files).not.toContain(sourceFile);
       expect(pkg.dependencies || manifest.dependencies).toBeUndefined();
+    });
+  }
+});
+
+// manifest.json is generated from each package's plugin.json declaration (plus
+// the npm fields in package.json), so the freshness rule is the bundle's rule: the
+// file on disk must be exactly what a build of the committed declaration produces.
+// Editing the rendered manifest, or the declaration without rebuilding, fails here
+// instead of drifting silently.
+describe('generated manifests', () => {
+  const ids = packageIds();
+
+  test('every package opts in by carrying a plugin.json declaration', () => {
+    expect(ids.length).toBeGreaterThan(0);
+  });
+
+  for (const id of ids) {
+    test(`packages/${id}/${MANIFEST_FILE} is a current generation of its plugin.json declaration`, () => {
+      const dir = path.join(PACKAGES, id);
+      const expected = JSON.stringify(manifestFor(dir), null, 2) + '\n';
+      expect(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8')).toBe(expected);
     });
   }
 });

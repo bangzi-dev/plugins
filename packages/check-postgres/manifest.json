@@ -19,7 +19,9 @@
   },
   "configSchema": {
     "type": "object",
-    "required": ["username"],
+    "required": [
+      "username"
+    ],
     "properties": {
       "username": {
         "type": "string",
@@ -40,7 +42,12 @@
       "sslMode": {
         "type": "string",
         "title": "TLS",
-        "enum": ["off", "require", "verify-ca", "verify-full"],
+        "enum": [
+          "off",
+          "require",
+          "verify-ca",
+          "verify-full"
+        ],
         "default": "off",
         "description": "off connects plaintext; require encrypts without checking the certificate (what a self-signed server allows); verify-* authenticate it, which wants sslRootCert for a private CA. There is no libpq-style \"prefer\": a server that refuses TLS fails the check. Needs bangzi 1.2"
       },
@@ -57,7 +64,10 @@
       "mode": {
         "type": "string",
         "title": "Mode",
-        "enum": ["liveness", "assert"],
+        "enum": [
+          "liveness",
+          "assert"
+        ],
         "default": "liveness",
         "description": "liveness authenticates and runs SELECT 1; assert runs your own query and checks the result"
       },
@@ -75,7 +85,17 @@
       "expectOperator": {
         "type": "string",
         "title": "Comparison",
-        "enum": ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "notEmpty", "empty"],
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "contains",
+          "notEmpty",
+          "empty"
+        ],
         "default": "eq"
       },
       "expectValue": {

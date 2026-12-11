@@ -37,11 +37,17 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-resend",
   "entry": "index.js",
   "permissions": {
-    "network": ["api.resend.com"]
+    "network": [
+      "api.resend.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["apiKey", "from", "to"],
+    "required": [
+      "apiKey",
+      "from",
+      "to"
+    ],
     "properties": {
       "apiKey": {
         "type": "string",

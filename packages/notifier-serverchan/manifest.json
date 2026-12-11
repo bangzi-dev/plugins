@@ -24,11 +24,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-serverchan",
   "entry": "index.js",
   "permissions": {
-    "network": ["sctapi.ftqq.com"]
+    "network": [
+      "sctapi.ftqq.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["sendKey"],
+    "required": [
+      "sendKey"
+    ],
     "properties": {
       "sendKey": {
         "type": "string",

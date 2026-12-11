@@ -1,0 +1,14 @@
+{
+  "id": "theme-aurora",
+  "name": "Aurora Theme",
+  "kind": "theme",
+  "hostApiVersion": "^1.0.0",
+  "description": "A dark status page theme with an aurora gradient backdrop, translucent cards and rounded geometry",
+  "i18n": {
+    "zh": {
+      "name": "极光主题",
+      "description": "深色状态页主题：极光渐变背景、半透明卡片与圆角造型"
+    }
+  },
+  "icon": "icon.svg"
+}

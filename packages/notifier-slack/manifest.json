@@ -25,11 +25,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-slack",
   "entry": "index.js",
   "permissions": {
-    "network": ["hooks.slack.com"]
+    "network": [
+      "hooks.slack.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["webhookUrl"],
+    "required": [
+      "webhookUrl"
+    ],
     "properties": {
       "webhookUrl": {
         "type": "string",

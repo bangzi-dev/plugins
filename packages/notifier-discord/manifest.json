@@ -29,11 +29,16 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-discord",
   "entry": "index.js",
   "permissions": {
-    "network": ["discord.com", "discordapp.com"]
+    "network": [
+      "discord.com",
+      "discordapp.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["webhookUrl"],
+    "required": [
+      "webhookUrl"
+    ],
     "properties": {
       "webhookUrl": {
         "type": "string",

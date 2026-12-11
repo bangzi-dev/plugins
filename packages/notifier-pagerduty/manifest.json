@@ -25,11 +25,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pagerduty",
   "entry": "index.js",
   "permissions": {
-    "network": ["events.pagerduty.com"]
+    "network": [
+      "events.pagerduty.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["integrationKey"],
+    "required": [
+      "integrationKey"
+    ],
     "properties": {
       "integrationKey": {
         "type": "string",
@@ -40,7 +44,12 @@
       "severity": {
         "type": "string",
         "title": "Severity",
-        "enum": ["critical", "error", "warning", "info"],
+        "enum": [
+          "critical",
+          "error",
+          "warning",
+          "info"
+        ],
         "default": "critical",
         "description": "Severity of the incident a down alert triggers; the recovered alert resolves the same incident"
       }

@@ -10,7 +10,9 @@
 // The host reads exactly one file per plugin, from a tarball that may contain no
 // other paths, so a shared module is only usable if it is inlined at build time.
 // The result is generated: index.js is not committed, and validate, the tests and
-// npm publish all run against what this script writes.
+// npm publish all run against what this script writes. manifest.json is generated
+// the same way, from the plugin.json declaration in the package's own directory
+// (see manifestFor below), so no fact is hand-written in two places.
 //
 // A package's source is plugin.ts, and TypeScript costs nothing here because the
 // entry has to be bundled anyway. The check that pays for the language is
@@ -40,6 +42,8 @@ const PACKAGES = path.join(ROOT, 'packages');
 // reviewer, and `bun run check:types`, always know which file to read.
 const SOURCE_FILES = ['plugin.ts'];
 const ARTIFACT_FILE = 'index.js';
+const MANIFEST_FILE = 'manifest.json';
+const DECLARATION_FILE = 'plugin.json';
 
 // The banner names the file it was generated from, which is the first thing a
 // reader of a committed package needs to know.
@@ -58,6 +62,80 @@ const MIN_ARTIFACT_BYTES = 400;
 // touches it dynamically. Checked here and not by the validator because it is about
 // how the entry was built, not about what a plugin may call.
 const UNWANTED_SHIMS = ['__toCommonJS', '__esModule', 'new WeakMap', 'Object.defineProperty', '??='];
+
+// manifest.json is the host's runtime contract — the file an installed plugin is
+// read from, permissions and all — so it stays a real file in the tarball. What
+// changed is who writes it: the package's plugin.json is the one declaration its
+// author maintains for the host, kept out of package.json so the npm file stays
+// lean and a permissions change shows up in review as its own diff instead of
+// hiding ninety lines into publish metadata. The fields npm already owns
+// (version, author, homepage) are read from package.json; everything host-only
+// (id, kind, hostApiVersion, permissions, configSchema, i18n, icon, entry,
+// timeoutMs) and the readable name live in plugin.json, because an npm name is a
+// package identifier, not a user-facing label. Description is the one field with
+// two audiences: package.json's is npm's storefront sentence, plugin.json's is
+// the longer text the host and the registry show, so the declaration carries it
+// only when it differs.
+//
+// A package with no plugin.json fails the build rather than shipping whatever
+// manifest happens to be lying around: a stale generated file looking current is
+// exactly the drift this removes. JSON carries no banner comment, so a generated
+// manifest is indistinguishable from a written one — which is fine, because after
+// generation they are the same contract, and .gitignore keeps the generated copy
+// out of the tree exactly like the bundle. The declaration itself never ships:
+// package.json `files` omits plugin.json (check-pack audits that), mirroring how
+// plugin.ts stays out of the tarball while its bundle goes in.
+function manifestFor(dir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const declPath = path.join(dir, DECLARATION_FILE);
+  if (!fs.existsSync(declPath)) {
+    throw new Error(
+      `${path.basename(dir)}: no ${DECLARATION_FILE} declaration to generate ${MANIFEST_FILE} from`,
+    );
+  }
+  const decl = JSON.parse(fs.readFileSync(declPath, 'utf8'));
+  return {
+    id: decl.id,
+    name: decl.name,
+    version: pkg.version,
+    hostApiVersion: decl.hostApiVersion,
+    kind: decl.kind,
+    description: decl.description ?? pkg.description,
+    ...(decl.i18n ? { i18n: decl.i18n } : {}),
+    author: pkg.author,
+    homepage: pkg.homepage,
+    ...(decl.entry ? { entry: decl.entry } : {}),
+    ...(decl.permissions ? { permissions: decl.permissions } : {}),
+    ...(decl.configSchema ? { configSchema: decl.configSchema } : {}),
+    ...(decl.timeoutMs ? { timeoutMs: decl.timeoutMs } : {}),
+    ...(decl.icon ? { icon: decl.icon } : {}),
+  };
+}
+
+function generateManifest(dir) {
+  const manifestPath = path.join(dir, MANIFEST_FILE);
+  const contents = JSON.stringify(manifestFor(dir), null, 2) + '\n';
+  const previous = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : null;
+  if (previous !== contents) fs.writeFileSync(manifestPath, contents, 'utf8');
+  return {
+    id: path.basename(dir),
+    bytes: Buffer.byteLength(contents, 'utf8'),
+    changed: previous !== contents,
+  };
+}
+
+// Every directory with a package.json gets a manifest, themes included: they have
+// no entry to bundle, but their declarations generate exactly like a code package's.
+function packageIds() {
+  if (!fs.existsSync(PACKAGES)) return [];
+  return fs
+    .readdirSync(PACKAGES, { withFileTypes: true })
+    .filter(
+      (entry) => entry.isDirectory() && fs.existsSync(path.join(PACKAGES, entry.name, 'package.json')),
+    )
+    .map((entry) => entry.name)
+    .sort();
+}
 
 // Builds one source file into bundle text, without touching disk.
 async function bundle(sourcePath) {
@@ -141,9 +219,9 @@ function sourceBackedPackages() {
 }
 
 async function main(argv) {
-  const ids = argv.length ? argv : sourceBackedPackages();
+  const ids = argv.length ? argv : packageIds();
   if (!ids.length) {
-    console.log(`build: no ${SOURCE_FILES.join('/')} sources under ${path.relative(ROOT, PACKAGES)}`);
+    console.log(`build: no packages under ${path.relative(ROOT, PACKAGES)}`);
     return 0;
   }
   for (const id of ids) {
@@ -152,6 +230,11 @@ async function main(argv) {
       console.error(`build: no such package directory: packages/${id}`);
       return 1;
     }
+    const manifest = generateManifest(dir);
+    console.log(
+      `build: packages/${manifest.id}/${MANIFEST_FILE} ${manifest.bytes} bytes${manifest.changed ? '' : ' (unchanged)'}`,
+    );
+    if (!sourceFileFor(dir)) continue;
     const result = await buildPackage(dir);
     console.log(`build: packages/${result.id}/${ARTIFACT_FILE} ${result.bytes} bytes${result.changed ? '' : ' (unchanged)'}`);
   }
@@ -172,9 +255,14 @@ module.exports = {
   bundle,
   auditBundle,
   buildPackage,
+  generateManifest,
+  manifestFor,
+  packageIds,
   sourceBackedPackages,
   sourceFileFor,
   bannerFor,
   SOURCE_FILES,
   ARTIFACT_FILE,
+  MANIFEST_FILE,
+  DECLARATION_FILE,
 };

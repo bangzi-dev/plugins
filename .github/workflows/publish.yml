@@ -63,11 +63,11 @@ jobs:
       - name: Type-check the plugin sources
         run: bun run check:types
 
-      # index.js is generated, so everything after this point has to run on the
+      # index.js and manifest.json are generated, so everything after this point has to run on the
       # artifact rather than on the committed source. The whole repository builds,
       # not just the tagged package: every package is generated now, and the suite
       # loads each one's entry.
-      - name: Build the plugin bundles
+      - name: Build the plugin bundles and manifests
         run: bun run build
 
       - name: Validate the changed package

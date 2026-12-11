@@ -79,7 +79,7 @@ package's manifest `name` — `Bark Push`, `Feishu Custom Bot`,
 `WeCom Group Robot` — in whichever locale it is displaying.
 
 Official ids carry their kind as a prefix — `notifier-<brand>`,
-`check-<target>`, `theme-<style>` — and the directory, `manifest.id` and the
+`check-<target>`, `theme-<style>` — and the directory, `plugin.json`'s id and the
 npm name (`@bangzi-dev/plugin-<id>`) are the same string. The brand part is
 the service's official name lowercased with spaces and camelCase removed
 (`notifier-serverchan`, `notifier-pagerduty`); a platform brand with several
@@ -91,7 +91,7 @@ the prefix and the official npm name in CI, so a misnamed package fails
 before it can be tagged. Community entries use the same id shape; only
 their npm name is free to be whatever their author owns.
 
-The display name is a separate, user-facing string: `manifest.name` (and its
+The display name is a separate, user-facing string: `plugin.json`'s `name` (and its
 `i18n` mirrors) is `<Brand> <function>`, with the function word taken from
 the mechanism — `Push` for app-push services, `Bot` for bot APIs, `Group
 Robot` for group robots, `Webhook` for incoming webhooks, `Email` or `SMS`
@@ -164,8 +164,10 @@ exports nothing, because there is no code in one.
 
 ## Writing a plugin
 
-Every package is a folder under `packages/<id>/` with `package.json`,
-`manifest.json` and a `README.md` of its own, plus whatever its kind needs:
+Every package is a folder under `packages/<id>/` with a `package.json`, a
+`plugin.json` declaring the host-facing metadata (id, kind, permissions,
+configSchema, i18n), and a `README.md` of its
+own, plus whatever its kind needs:
 
 - **notifier** — `plugin.ts` and the `index.js` built from it. `notify(event,
   config)` sends the alert, `test(config)` answers the console's test button, and
@@ -181,11 +183,14 @@ Every package is a folder under `packages/<id>/` with `package.json`,
 Every code package is generated: its source is `plugin.ts` and `bun run build`
 writes `index.js`, which inlines the byte helpers, socket reader, SCRAM math, and
 assertion comparison from [`runtime/`](runtime/) — a private workspace package
-that never reaches a tarball. TypeScript is the only source language, so
+that never reaches a tarball. The same build renders `manifest.json` for every
+package — themes included — from the package's two declarations: version,
+author and homepage come from `package.json`'s npm fields, everything host-only
+from `plugin.json`. The declaration itself never ships, exactly like `plugin.ts`. TypeScript is the only source language, so
 `bun run check:types` reads all of it against
 [`devkit/host.d.ts`](devkit/host.d.ts). The **artifact** is what validates and
-publishes: build before anything else, and never edit a generated `index.js` by
-hand.
+publishes: build before anything else, and never edit a generated `index.js` or
+`manifest.json` by hand.
 
 **There is no scaffolder.** `scripts/` holds a bundler and two auditors, so the
 way to start is to copy the package of the kind you want and rename it:
@@ -195,12 +200,13 @@ way to start is to copy the package of the kind you want and rename it:
   sentences below already in place;
 - a check: [`check-redis`](packages/check-redis), the smallest protocol;
 - a theme: [`theme-paper`](packages/theme-paper), which is a stylesheet, a
-  manifest, and nothing else.
+  `plugin.json`, and nothing else.
 
-Rename what carries the id: `manifest.id`, the package's `name` (which has to be
-`@bangzi-dev/plugin-<id>`), and `repository.directory` in `package.json`. The
-two `version` fields must match each other, a notifier's
-`permissions.network` may not be empty, and `manifest.entry` has to stay
+Rename what carries the id: `id` in the package's `plugin.json`, the
+package's `name` (which has to be
+`@bangzi-dev/plugin-<id>`), and `repository.directory` in `package.json`. There is
+one `version` field (in `package.json`; the generated manifest carries it), a notifier's
+`permissions.network` may not be empty, and `entry` in `plugin.json` has to stay
 `index.js` — `bun run validate` checks exactly those, plus that the package
 declares no runtime dependency. Then `bun run build <id>` before anything else
 reads the package.
@@ -434,7 +440,7 @@ but the image itself has to be committed to this repository: the console only
 loads a market icon from the origin that served `registry.json`, so a link to
 your own repository would be refused. It may also add `"i18n"` with the same shape
 as the manifest's, which is what the marketplace page localizes; the installed
-plugin is localized from `manifest.json` in your package.
+plugin is localized from the generated `manifest.json` in your package.
 
 To contribute an **official** plugin, add a package under `packages/`, register
 it in `registry.json` with `source: "official"`, and make sure `bun run build`,
@@ -442,8 +448,8 @@ it in `registry.json` with `source: "official"`, and make sure `bun run build`,
 
 ## Publishing an official plugin
 
-1. Bump `version` in **both** `packages/<id>/package.json` and
-   `packages/<id>/manifest.json` — they must be identical.
+1. Bump `version` in `packages/<id>/package.json` — `manifest.json` is generated
+   from it at build time, so there is no second copy to bump or keep in step.
 2. Update the matching `registry.json` entry (same version).
 3. Turn the `[Unreleased]` section of `packages/<id>/CHANGELOG.md` into
    `## [<version>] - YYYY-MM-DD` and leave a fresh empty `[Unreleased]` above it.

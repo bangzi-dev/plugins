@@ -29,11 +29,16 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-pushover",
   "entry": "index.js",
   "permissions": {
-    "network": ["api.pushover.net"]
+    "network": [
+      "api.pushover.net"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["apiToken", "userKey"],
+    "required": [
+      "apiToken",
+      "userKey"
+    ],
     "properties": {
       "apiToken": {
         "type": "string",
