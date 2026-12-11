@@ -29,11 +29,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-wecom",
   "entry": "index.js",
   "permissions": {
-    "network": ["qyapi.weixin.qq.com"]
+    "network": [
+      "qyapi.weixin.qq.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["key"],
+    "required": [
+      "key"
+    ],
     "properties": {
       "key": {
         "type": "string",
@@ -44,13 +48,18 @@
       "messageType": {
         "type": "string",
         "title": "Message type",
-        "enum": ["markdown", "text"],
+        "enum": [
+          "markdown",
+          "text"
+        ],
         "default": "markdown",
         "description": "WeCom only honours @mentions in text messages; markdown messages list the numbers as plain text instead"
       },
       "mentionedMobiles": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "title": "@ mobile numbers",
         "description": "Phone numbers to mention in every message"
       }

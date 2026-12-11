@@ -33,11 +33,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-dingtalk",
   "entry": "index.js",
   "permissions": {
-    "network": ["oapi.dingtalk.com"]
+    "network": [
+      "oapi.dingtalk.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["accessToken"],
+    "required": [
+      "accessToken"
+    ],
     "properties": {
       "accessToken": {
         "type": "string",
@@ -58,7 +62,9 @@
       },
       "atMobiles": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "title": "@ mobile numbers",
         "description": "Phone numbers to @ in every message"
       }

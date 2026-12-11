@@ -19,12 +19,15 @@ Plugin development kit for Bangzi.
 | `i18n.js` | the optional `manifest.i18n` table: locale lookup, the fallback rules, and the checks `validate.js` and `check-registry.js` share |
 | `fake-servers.js` | In-process protocol doubles for check plugins: PostgreSQL, MySQL, MongoDB and Redis servers plus the server half of SCRAM-SHA-256 |
 | `../runtime/index.ts` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
-| `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` |
+| `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` and renders its `manifest.json` from the declarations |
+| `../scripts/generate-registry.js` | renders `registry.json`'s official entries from the same declarations (integrity pins are carried forward; the publish bot re-pins from npm) |
 
 ## Workflow
 
-1. Write the plugin: `package.json`, `manifest.json`, `README.md`, and `plugin.ts`.
-   TypeScript is the only source language — a notifier that needs no helpers is
+1. Write the plugin: `package.json`, `plugin.json` (the host-facing declaration),
+   `README.md`, and `plugin.ts`. `manifest.json` is not
+   authored — `bun run build` renders it from the declaration, exactly like the
+   entry. TypeScript is the only source language — a notifier that needs no helpers is
    generated exactly like a check plugin that inlines the
    [shared runtime](#shared-runtime) — and `bun run build` bundles the source into
    the entry, which `bun run check:types` has already read:

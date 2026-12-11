@@ -1,0 +1,113 @@
+{
+  "id": "check-postgres",
+  "name": "PostgreSQL Check",
+  "kind": "check",
+  "hostApiVersion": "^1.1.0",
+  "description": "Check a PostgreSQL server over the native protocol: startup, cleartext/MD5/SCRAM-SHA-256 authentication, simple query and optional assertion",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "required": [
+      "username"
+    ],
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Monitoring role; give it read-only privileges"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "database": {
+        "type": "string",
+        "title": "Database",
+        "default": "postgres",
+        "description": "Database to connect to"
+      },
+      "sslMode": {
+        "type": "string",
+        "title": "TLS",
+        "enum": [
+          "off",
+          "require",
+          "verify-ca",
+          "verify-full"
+        ],
+        "default": "off",
+        "description": "off connects plaintext; require encrypts without checking the certificate (what a self-signed server allows); verify-* authenticate it, which wants sslRootCert for a private CA. There is no libpq-style \"prefer\": a server that refuses TLS fails the check. Needs bangzi 1.2"
+      },
+      "sslRootCert": {
+        "type": "string",
+        "title": "TLS CA certificate",
+        "description": "PEM bundle the server certificate must build to; replaces the system trust store so a private CA works. Used by verify-ca and verify-full. A single-line field cannot hold the line breaks, so write them as \\n if pasting fails"
+      },
+      "sslServerName": {
+        "type": "string",
+        "title": "TLS server name",
+        "description": "The identity the certificate is checked against; defaults to the monitor target host, so set it when you dial an address while the server presents a name"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": [
+          "liveness",
+          "assert"
+        ],
+        "default": "liveness",
+        "description": "liveness authenticates and runs SELECT 1; assert runs your own query and checks the result"
+      },
+      "query": {
+        "type": "string",
+        "title": "Assertion query",
+        "description": "SQL executed in assert mode; keep it aggregate or LIMIT-bounded"
+      },
+      "expectColumn": {
+        "type": "string",
+        "title": "Expected column",
+        "default": "0",
+        "description": "Column name or zero-based index to assert on"
+      },
+      "expectOperator": {
+        "type": "string",
+        "title": "Comparison",
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "contains",
+          "notEmpty",
+          "empty"
+        ],
+        "default": "eq"
+      },
+      "expectValue": {
+        "type": "string",
+        "title": "Expected value"
+      },
+      "maxRows": {
+        "type": "integer",
+        "title": "Row limit",
+        "default": 10,
+        "maximum": 1000,
+        "description": "The check fails if the query returns more rows than this"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "PostgreSQL 检查",
+      "description": "以原生协议检查 PostgreSQL：启动连接、cleartext/MD5/SCRAM-SHA-256 认证、简单查询与可选断言"
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

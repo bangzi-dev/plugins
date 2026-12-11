@@ -2,9 +2,22 @@
 
 const { test, expect, describe } = require('bun:test');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
-const { bundle, auditBundle, sourceBackedPackages, sourceFileFor, bannerFor, SOURCE_FILES, ARTIFACT_FILE } = require('../scripts/build.js');
+const {
+  bundle,
+  auditBundle,
+  manifestFor,
+  declarationFor,
+  packageIds,
+  sourceBackedPackages,
+  sourceFileFor,
+  bannerFor,
+  SOURCE_FILES,
+  ARTIFACT_FILE,
+  MANIFEST_FILE,
+} = require('../scripts/build.js');
 
 const PACKAGES = path.join(__dirname, '..', 'packages');
 
@@ -42,4 +55,33 @@ describe('generated bundles', () => {
       expect(pkg.dependencies || manifest.dependencies).toBeUndefined();
     });
   }
+});
+
+// manifest.json is generated from each package's plugin.json declaration (plus
+// the npm fields in package.json), so the freshness rule is the bundle's rule: the
+// file on disk must be exactly what a build of the committed declaration produces.
+// Editing the rendered manifest, or the declaration without rebuilding, fails here
+// instead of drifting silently.
+describe('generated manifests', () => {
+  const ids = packageIds();
+
+  test('every package opts in by carrying a plugin.json declaration', () => {
+    expect(ids.length).toBeGreaterThan(0);
+  });
+
+  for (const id of ids) {
+    test(`packages/${id}/${MANIFEST_FILE} is a current generation of its plugin.json declaration`, () => {
+      const dir = path.join(PACKAGES, id);
+      const expected = JSON.stringify(manifestFor(dir), null, 2) + '\n';
+      expect(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8')).toBe(expected);
+    });
+  }
+
+  // The declaration's keys are closed: a mistyped host field must fail loudly
+  // here instead of being dropped from the generated manifest.
+  test('a declaration with an unknown field is refused', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bangzi-decl-'));
+    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'demo', permissins: {} }));
+    expect(() => declarationFor(dir)).toThrow(/unknown field/);
+  });
 });

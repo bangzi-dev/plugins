@@ -29,11 +29,16 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-bark",
   "entry": "index.js",
   "permissions": {
-    "network": ["api.day.app", "*.day.app"]
+    "network": [
+      "api.day.app",
+      "*.day.app"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["deviceKey"],
+    "required": [
+      "deviceKey"
+    ],
     "properties": {
       "deviceKey": {
         "type": "string",

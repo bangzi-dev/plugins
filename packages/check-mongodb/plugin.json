@@ -1,0 +1,52 @@
+{
+  "id": "check-mongodb",
+  "name": "MongoDB Check",
+  "kind": "check",
+  "hostApiVersion": "^1.1.0",
+  "description": "Check a MongoDB server over OP_MSG: hello handshake, optional SCRAM-SHA-256 authentication and a ping command",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Optional; leave empty for an unauthenticated deployment"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "authSource": {
+        "type": "string",
+        "title": "Authentication database",
+        "default": "admin",
+        "description": "Database the user was created in"
+      },
+      "database": {
+        "type": "string",
+        "title": "Ping database",
+        "default": "admin",
+        "description": "Database the ping command runs against"
+      },
+      "tls": {
+        "type": "boolean",
+        "title": "Use TLS",
+        "default": false,
+        "description": "Required by MongoDB Atlas; the host terminates TLS"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "MongoDB 检查",
+      "description": "以 OP_MSG 检查 MongoDB：hello 握手、可选 SCRAM-SHA-256 认证与 ping 命令"
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

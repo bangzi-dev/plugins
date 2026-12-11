@@ -41,11 +41,19 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-aliyun-sms",
   "entry": "index.js",
   "permissions": {
-    "network": ["dysmsapi.aliyuncs.com"]
+    "network": [
+      "dysmsapi.aliyuncs.com"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["accessKeyId", "accessKeySecret", "signName", "templateCode", "phoneNumbers"],
+    "required": [
+      "accessKeyId",
+      "accessKeySecret",
+      "signName",
+      "templateCode",
+      "phoneNumbers"
+    ],
     "properties": {
       "accessKeyId": {
         "type": "string",

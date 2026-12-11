@@ -1,0 +1,72 @@
+{
+  "id": "notifier-dingtalk",
+  "name": "DingTalk Group Robot",
+  "kind": "notifier",
+  "hostApiVersion": "^1.0.0",
+  "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
+  "entry": "index.js",
+  "permissions": {
+    "network": [
+      "oapi.dingtalk.com"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": [
+      "accessToken"
+    ],
+    "properties": {
+      "accessToken": {
+        "type": "string",
+        "title": "Access Token",
+        "format": "password",
+        "description": "The access_token query parameter of the group robot webhook URL"
+      },
+      "secret": {
+        "type": "string",
+        "title": "Signing secret",
+        "format": "password",
+        "description": "Fill in when the robot uses the signature security setting; leave empty to use custom-keyword mode"
+      },
+      "keyword": {
+        "type": "string",
+        "title": "Custom keyword",
+        "description": "Fill in when the robot uses the custom keyword security setting; every message will contain it"
+      },
+      "atMobiles": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "title": "@ mobile numbers",
+        "description": "Phone numbers to @ in every message"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "钉钉群机器人",
+      "description": "把可用性告警推送到钉钉群机器人，支持加签和自定义关键词两种安全设置",
+      "config": {
+        "accessToken": {
+          "title": "访问令牌",
+          "description": "群机器人 webhook 地址中的 access_token 查询参数"
+        },
+        "secret": {
+          "title": "加签密钥",
+          "description": "机器人启用签名校验时填写；留空则按自定义关键词方式发送"
+        },
+        "keyword": {
+          "title": "自定义关键词",
+          "description": "机器人启用自定义关键词时填写，每条消息都会包含它"
+        },
+        "atMobiles": {
+          "title": "@ 手机号",
+          "description": "每条消息中要 @ 的手机号码"
+        }
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

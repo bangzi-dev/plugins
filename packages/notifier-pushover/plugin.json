@@ -1,0 +1,61 @@
+{
+  "id": "notifier-pushover",
+  "name": "Pushover",
+  "kind": "notifier",
+  "hostApiVersion": "^1.0.0",
+  "description": "Push uptime alerts to the Pushover app on iOS and Android, down alerts at high priority",
+  "entry": "index.js",
+  "permissions": {
+    "network": [
+      "api.pushover.net"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "required": [
+      "apiToken",
+      "userKey"
+    ],
+    "properties": {
+      "apiToken": {
+        "type": "string",
+        "title": "Application token",
+        "format": "password",
+        "description": "The API token of an application registered at pushover.net"
+      },
+      "userKey": {
+        "type": "string",
+        "title": "User key",
+        "format": "password",
+        "description": "Your Pushover user key, shown on the account page"
+      },
+      "device": {
+        "type": "string",
+        "title": "Device name",
+        "description": "Optional; only deliver to this device, e.g. iphone15"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "Pushover 推送",
+      "description": "把可用性告警推送到 iOS 和 Android 的 Pushover 应用，故障告警为高优先级",
+      "config": {
+        "apiToken": {
+          "title": "应用令牌",
+          "description": "在 pushover.net 为应用创建的 API Token"
+        },
+        "userKey": {
+          "title": "用户密钥",
+          "description": "Pushover 账号页显示的用户密钥（User Key）"
+        },
+        "device": {
+          "title": "设备名",
+          "description": "可选；只推送到该设备，例如 iphone15"
+        }
+      }
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}

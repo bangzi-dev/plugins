@@ -8,3 +8,8 @@ node_modules/
 # is special any more. If that ever stops being true, a clean checkout reports it:
 # `bun run validate` refuses a package whose entry file is missing.
 /packages/*/index.js
+
+# Generated manifests: scripts/build.js renders manifest.json from each
+# package's plugin.json declaration (plus the npm fields in package.json), so
+# the committed declaration is plugin.json, never the rendered file.
+/packages/*/manifest.json

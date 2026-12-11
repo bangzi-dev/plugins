@@ -38,7 +38,12 @@
       "tlsMode": {
         "type": "string",
         "title": "TLS",
-        "enum": ["off", "required", "verify-ca", "verify-full"],
+        "enum": [
+          "off",
+          "required",
+          "verify-ca",
+          "verify-full"
+        ],
         "default": "off",
         "description": "off connects plaintext; required encrypts without checking the certificate (what a self-signed redis TLS listener allows); verify-* authenticate the certificate, which wants tlsRootCert for a private CA. Needs bangzi 1.2"
       },
@@ -55,7 +60,10 @@
       "mode": {
         "type": "string",
         "title": "Mode",
-        "enum": ["ping", "assert"],
+        "enum": [
+          "ping",
+          "assert"
+        ],
         "default": "ping",
         "description": "ping runs PING; assert runs your own command and compares the reply"
       },

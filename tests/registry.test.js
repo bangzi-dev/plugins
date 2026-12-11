@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { checkRegistry } = require('../scripts/check-registry');
+const { generateRegistry } = require('../scripts/generate-registry');
 const { KIND_PREFIXES } = require('@bangzi-dev/devkit/validate');
 
 const ROOT = path.join(__dirname, '..');
@@ -45,5 +46,55 @@ describe('registry.json', () => {
     for (const entry of withIcon) {
       expect(fs.existsSync(path.join(ROOT, entry.icon))).toBe(true);
     }
+  });
+
+  // Generation is the only writer of official entries, so regenerating from
+  // the committed registry must reproduce it exactly — pins carried forward,
+  // updatedAt preserved. Any drift here is a stale committed index.
+  test('regenerating reproduces the committed entries', () => {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+    const generated = generateRegistry(registry);
+    expect(generated.plugins).toEqual(registry.plugins);
+    expect(generated.updatedAt).toBe(registry.updatedAt);
+  });
+
+  test('generation carries pins and community entries, and restamps only on change', () => {
+    const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+    const community = {
+      id: 'notifier-community-demo',
+      name: 'Community Demo',
+      version: '0.1.0',
+      description: 'A hand-carried community entry',
+      author: 'someone',
+      npmPackage: 'someone/plugin-notifier-community-demo',
+      source: 'community',
+      kind: 'notifier',
+      hostApiVersion: '^1.0.0',
+      homepage: 'https://example.com/demo',
+    };
+    const pin = 'sha256:' + 'a'.repeat(64);
+    const existing = {
+      version: 2,
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      plugins: [
+        ...registry.plugins.map((entry) => (entry.id === 'notifier-dingtalk' ? { ...entry, integrity: pin } : entry)),
+        community,
+      ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    };
+    const generated = generateRegistry(existing);
+    const dingtalk = generated.plugins.filter((entry) => entry.id === 'notifier-dingtalk')[0];
+    expect(dingtalk.integrity).toBe(pin);
+    expect(generated.plugins.filter((entry) => entry.id === community.id)).toEqual([community]);
+    expect(generated.updatedAt).toBe(existing.updatedAt);
+
+    const drifted = {
+      ...existing,
+      plugins: existing.plugins.map((entry) =>
+        entry.id === 'notifier-dingtalk' ? { ...entry, name: 'Stale Name' } : entry,
+      ),
+    };
+    const regenerated = generateRegistry(drifted);
+    expect(regenerated.updatedAt).not.toBe(existing.updatedAt);
+    expect(regenerated.plugins.filter((entry) => entry.id === 'notifier-dingtalk')[0].name).not.toBe('Stale Name');
   });
 });

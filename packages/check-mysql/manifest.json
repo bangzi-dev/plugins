@@ -19,7 +19,9 @@
   },
   "configSchema": {
     "type": "object",
-    "required": ["username"],
+    "required": [
+      "username"
+    ],
     "properties": {
       "username": {
         "type": "string",
@@ -39,7 +41,12 @@
       "tlsMode": {
         "type": "string",
         "title": "TLS",
-        "enum": ["off", "required", "verify-ca", "verify-full"],
+        "enum": [
+          "off",
+          "required",
+          "verify-ca",
+          "verify-full"
+        ],
         "default": "off",
         "description": "off connects plaintext; required encrypts without checking the certificate (mysql --ssl-mode=REQUIRED, and what a stock MySQL 8 certificate allows); verify-* authenticate the certificate, which wants tlsRootCert for a private CA. Needs bangzi 1.2"
       },
@@ -56,7 +63,10 @@
       "mode": {
         "type": "string",
         "title": "Mode",
-        "enum": ["liveness", "assert"],
+        "enum": [
+          "liveness",
+          "assert"
+        ],
         "default": "liveness",
         "description": "liveness authenticates and runs SELECT 1; assert runs your own query and checks the result"
       },
@@ -74,7 +84,17 @@
       "expectOperator": {
         "type": "string",
         "title": "Comparison",
-        "enum": ["eq", "ne", "gt", "gte", "lt", "lte", "contains", "notEmpty", "empty"],
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "contains",
+          "notEmpty",
+          "empty"
+        ],
         "default": "eq"
       },
       "expectValue": {

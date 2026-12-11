@@ -25,11 +25,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-ntfy",
   "entry": "index.js",
   "permissions": {
-    "network": ["ntfy.sh"]
+    "network": [
+      "ntfy.sh"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["topic"],
+    "required": [
+      "topic"
+    ],
     "properties": {
       "topic": {
         "type": "string",

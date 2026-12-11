@@ -29,11 +29,15 @@
   "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-feishu",
   "entry": "index.js",
   "permissions": {
-    "network": ["open.feishu.cn"]
+    "network": [
+      "open.feishu.cn"
+    ]
   },
   "configSchema": {
     "type": "object",
-    "required": ["token"],
+    "required": [
+      "token"
+    ],
     "properties": {
       "token": {
         "type": "string",

@@ -1,0 +1,112 @@
+{
+  "id": "check-mysql",
+  "name": "MySQL / MariaDB Check",
+  "kind": "check",
+  "hostApiVersion": "^1.0.0",
+  "description": "Check a MySQL or MariaDB server over the native protocol: authenticate, run a query and optionally assert on the result",
+  "entry": "index.js",
+  "permissions": {
+    "network": []
+  },
+  "configSchema": {
+    "type": "object",
+    "required": [
+      "username"
+    ],
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Monitoring account; give it read-only privileges"
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "format": "password"
+      },
+      "database": {
+        "type": "string",
+        "title": "Database",
+        "description": "Optional; sent in the handshake so the session starts in this schema"
+      },
+      "tlsMode": {
+        "type": "string",
+        "title": "TLS",
+        "enum": [
+          "off",
+          "required",
+          "verify-ca",
+          "verify-full"
+        ],
+        "default": "off",
+        "description": "off connects plaintext; required encrypts without checking the certificate (mysql --ssl-mode=REQUIRED, and what a stock MySQL 8 certificate allows); verify-* authenticate the certificate, which wants tlsRootCert for a private CA. Needs bangzi 1.2"
+      },
+      "tlsRootCert": {
+        "type": "string",
+        "title": "TLS CA certificate",
+        "description": "PEM bundle the server certificate must build to; replaces the system trust store so a private CA works. Used by verify-ca and verify-full. A single-line field cannot hold the line breaks, so write them as \\n if pasting fails"
+      },
+      "tlsServerName": {
+        "type": "string",
+        "title": "TLS server name",
+        "description": "The identity the certificate is checked against; defaults to the monitor target host, so set it when you dial an address while the server presents a name"
+      },
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "enum": [
+          "liveness",
+          "assert"
+        ],
+        "default": "liveness",
+        "description": "liveness authenticates and runs SELECT 1; assert runs your own query and checks the result"
+      },
+      "query": {
+        "type": "string",
+        "title": "Assertion query",
+        "description": "SQL executed in assert mode; keep it aggregate or LIMIT-bounded"
+      },
+      "expectColumn": {
+        "type": "string",
+        "title": "Expected column",
+        "default": "0",
+        "description": "Column name or zero-based index to assert on"
+      },
+      "expectOperator": {
+        "type": "string",
+        "title": "Comparison",
+        "enum": [
+          "eq",
+          "ne",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "contains",
+          "notEmpty",
+          "empty"
+        ],
+        "default": "eq"
+      },
+      "expectValue": {
+        "type": "string",
+        "title": "Expected value"
+      },
+      "maxRows": {
+        "type": "integer",
+        "title": "Row limit",
+        "default": 10,
+        "maximum": 1000,
+        "description": "The check fails if the query returns more rows than this"
+      }
+    }
+  },
+  "i18n": {
+    "zh": {
+      "name": "MySQL / MariaDB 检查",
+      "description": "以原生协议检查 MySQL 或 MariaDB：完成认证、执行查询，并可选断言结果"
+    }
+  },
+  "timeoutMs": 10000,
+  "icon": "icon.svg"
+}
