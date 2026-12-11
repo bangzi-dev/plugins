@@ -2,12 +2,14 @@
 
 const { test, expect, describe } = require('bun:test');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const {
   bundle,
   auditBundle,
   manifestFor,
+  declarationFor,
   packageIds,
   sourceBackedPackages,
   sourceFileFor,
@@ -74,4 +76,12 @@ describe('generated manifests', () => {
       expect(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8')).toBe(expected);
     });
   }
+
+  // The declaration's keys are closed: a mistyped host field must fail loudly
+  // here instead of being dropped from the generated manifest.
+  test('a declaration with an unknown field is refused', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bangzi-decl-'));
+    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'demo', permissins: {} }));
+    expect(() => declarationFor(dir)).toThrow(/unknown field/);
+  });
 });

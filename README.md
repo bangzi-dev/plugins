@@ -442,15 +442,18 @@ your own repository would be refused. It may also add `"i18n"` with the same sha
 as the manifest's, which is what the marketplace page localizes; the installed
 plugin is localized from the generated `manifest.json` in your package.
 
-To contribute an **official** plugin, add a package under `packages/`, register
-it in `registry.json` with `source: "official"`, and make sure `bun run build`,
+To contribute an **official** plugin, add a package under `packages/` (the
+`registry:gen` step catalogues it as `source: "official"` from its declaration),
+and make sure `bun run build`,
 `bun run validate`, `bun run check:pack` and `bun test` pass.
 
 ## Publishing an official plugin
 
 1. Bump `version` in `packages/<id>/package.json` — `manifest.json` is generated
    from it at build time, so there is no second copy to bump or keep in step.
-2. Update the matching `registry.json` entry (same version).
+2. Run `bun run registry:gen` to refresh the matching `registry.json` entry from
+   the declarations. The previous integrity pin carries over; the publish
+   workflow re-pins it from npm once the tarball exists.
 3. Turn the `[Unreleased]` section of `packages/<id>/CHANGELOG.md` into
    `## [<version>] - YYYY-MM-DD` and leave a fresh empty `[Unreleased]` above it.
    CI rejects a version bump whose diff does not touch the changelog, and the

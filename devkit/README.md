@@ -19,7 +19,8 @@ Plugin development kit for Bangzi.
 | `i18n.js` | the optional `manifest.i18n` table: locale lookup, the fallback rules, and the checks `validate.js` and `check-registry.js` share |
 | `fake-servers.js` | In-process protocol doubles for check plugins: PostgreSQL, MySQL, MongoDB and Redis servers plus the server half of SCRAM-SHA-256 |
 | `../runtime/index.ts` | the shared byte/socket/SCRAM/assertion helpers a check plugin builds against |
-| `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` and renders its `manifest.json` from the `package.json` declaration |
+| `../scripts/build.js` | bundles a package's `plugin.ts` into its `index.js` and renders its `manifest.json` from the declarations |
+| `../scripts/generate-registry.js` | renders `registry.json`'s official entries from the same declarations (integrity pins are carried forward; the publish bot re-pins from npm) |
 
 ## Workflow
 

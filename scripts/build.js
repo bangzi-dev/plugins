@@ -85,8 +85,25 @@ const UNWANTED_SHIMS = ['__toCommonJS', '__esModule', 'new WeakMap', 'Object.def
 // out of the tree exactly like the bundle. The declaration itself never ships:
 // package.json `files` omits plugin.json (check-pack audits that), mirroring how
 // plugin.ts stays out of the tarball while its bundle goes in.
-function manifestFor(dir) {
-  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+// The declaration's keys are closed: a typo'd host field must fail the build
+// here rather than be silently dropped from the generated manifest (the host
+// would then run the plugin with less permission than its author declared, or
+// none at all). The manifest contract already refuses unknown keys the same way.
+const DECLARATION_FIELDS = new Set([
+  'id',
+  'name',
+  'kind',
+  'hostApiVersion',
+  'description',
+  'entry',
+  'permissions',
+  'configSchema',
+  'i18n',
+  'timeoutMs',
+  'icon',
+]);
+
+function declarationFor(dir) {
   const declPath = path.join(dir, DECLARATION_FILE);
   if (!fs.existsSync(declPath)) {
     throw new Error(
@@ -94,6 +111,18 @@ function manifestFor(dir) {
     );
   }
   const decl = JSON.parse(fs.readFileSync(declPath, 'utf8'));
+  const unknown = Object.keys(decl).filter((key) => !DECLARATION_FIELDS.has(key));
+  if (unknown.length) {
+    throw new Error(
+      `${path.basename(dir)}: ${DECLARATION_FILE} declares unknown field(s) ${unknown.join(', ')} — the manifest is generated from exactly: ${[...DECLARATION_FIELDS].join(', ')}`,
+    );
+  }
+  return decl;
+}
+
+function manifestFor(dir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const decl = declarationFor(dir);
   return {
     id: decl.id,
     name: decl.name,
@@ -257,6 +286,8 @@ module.exports = {
   buildPackage,
   generateManifest,
   manifestFor,
+  declarationFor,
+  DECLARATION_FIELDS,
   packageIds,
   sourceBackedPackages,
   sourceFileFor,

@@ -1,15 +1,23 @@
 #!/usr/bin/env node
 'use strict';
 
-// Verifies registry.json against the packages on disk: every entry must have a
-// package directory whose manifest and npm version match, and every package
-// directory must be catalogued. Runs in CI and as part of `bun test`.
+// Verifies registry.json against the packages on disk. Official entries are
+// generated from the package declarations (see generate-registry.js), so the
+// core check is freshness: recomputing the entries must reproduce the
+// committed ones, integrity pins and community entries carried through.
+// A stale registry fails here with the command that regenerates it. The
+// remaining checks are the index's own shape rules — sorted unique ids,
+// required fields, pin format, servable icon paths, i18n shape — which
+// generation alone does not guarantee for hand-carried community entries.
+// Runs in CI and as part of `bun test`.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const { iconPathProblem } = require('@bangzi-dev/devkit/validate');
-const { validateI18n, i18nEqual } = require('@bangzi-dev/devkit/i18n');
+const { validateI18n } = require('@bangzi-dev/devkit/i18n');
+const { generateRegistry } = require('./generate-registry.js');
+const { ordered } = require('./update-integrity.js');
 
 const ROOT = path.resolve(__dirname, '..');
 // The schema version this host understands. Version 2 added the per-entry
@@ -111,49 +119,48 @@ function checkRegistry() {
 
     // The index carries the table so the market page can localize without fetching a
     // package. Only its shape is checked here; an official entry's contents are
-    // compared against the manifest below, which is where configSchema lives.
+    // pinned to the declarations by the freshness comparison below.
     if (entry.i18n !== undefined) {
       const checked = validateI18n(entry.i18n, entry, 'registry.json: entry "' + entry.id + '" i18n');
       for (const error of checked.errors) errors.push(error);
     }
 
+    // Official entries are generated, never edited: any field that disagrees
+    // with the declarations is stale output, and the fix is regeneration, not
+    // a hand edit here. Community entries have no package to generate from
+    // and are carried through untouched, so they are exempt by construction.
     if (entry.source !== 'official') continue;
-
     const dir = path.join(ROOT, 'packages', entry.id);
     if (!fs.existsSync(dir)) {
       errors.push('registry.json: official entry "' + entry.id + '" has no packages/' + entry.id + ' directory');
       continue;
     }
-    const manifest = readJson(path.join(dir, 'manifest.json'));
-    const pkg = readJson(path.join(dir, 'package.json'));
-    if (manifest.version !== entry.version) {
-      errors.push('registry.json: "' + entry.id + '" version ' + entry.version + ' != manifest version ' + manifest.version);
-    }
-    if (pkg.version !== entry.version) {
-      errors.push('registry.json: "' + entry.id + '" version ' + entry.version + ' != package.json version ' + pkg.version);
-    }
-    if (pkg.name !== entry.npmPackage) {
-      errors.push('registry.json: "' + entry.id + '" npmPackage ' + entry.npmPackage + ' != package name ' + pkg.name);
-    }
-    if (manifest.kind !== entry.kind) {
-      errors.push('registry.json: "' + entry.id + '" kind ' + entry.kind + ' != manifest kind ' + manifest.kind);
-    }
-    if (manifest.hostApiVersion !== entry.hostApiVersion) {
-      errors.push(
-        'registry.json: "' + entry.id + '" hostApiVersion ' + entry.hostApiVersion + ' != manifest ' + manifest.hostApiVersion
+  }
+
+  // Freshness is judged on the whole entry list at once: the generated list
+  // (pins carried forward, community entries preserved) must equal the
+  // committed one. The first differing id is named so the failure points at
+  // the declaration that moved.
+  let expected = null;
+  try {
+    expected = generateRegistry(registry).plugins;
+  } catch (error) {
+    errors.push('registry.json: cannot recompute entries from the declarations: ' + error.message);
+  }
+  if (expected) {
+    const committed = registry.plugins.map(ordered);
+    if (JSON.stringify(committed) !== JSON.stringify(expected)) {
+      const byId = new Map(committed.map((entry) => [entry.id, entry]));
+      const expectedById = new Map(expected.map((entry) => [entry.id, entry]));
+      const ids = [...new Set([...byId.keys(), ...expectedById.keys()])].sort();
+      const stale = ids.find(
+        (id) => JSON.stringify(byId.get(id)) !== JSON.stringify(expectedById.get(id)),
       );
-    }
-    // Two copies of one table is the drift that shows a different name on the market
-    // page than on the card of the plugin it just installed. The English fields are
-    // compared for the same reason: they are what the table falls back on.
-    if (manifest.name !== entry.name) {
-      errors.push('registry.json: "' + entry.id + '" name ' + entry.name + ' != manifest ' + manifest.name);
-    }
-    if (manifest.description !== entry.description) {
-      errors.push('registry.json: "' + entry.id + '" description differs from packages/' + entry.id + '/manifest.json');
-    }
-    if (!i18nEqual(manifest.i18n, entry.i18n)) {
-      errors.push('registry.json: "' + entry.id + '" i18n differs from packages/' + entry.id + '/manifest.json');
+      errors.push(
+        'registry.json: entry "' +
+          (stale || '?') +
+          '" does not match the package declarations — run `bun run registry:gen` and commit the result',
+      );
     }
   }
 
