@@ -108,6 +108,14 @@ describe('i18n lookup', () => {
     expect(errorsFor({ zh: { config: { mode: { enumLabels: {} } } } }, documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'] } } } }))).toMatch(/is empty/);
   });
 
+  test('a non-object enumLabels table and an untranslated copy are reported', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'], enumLabels: { a: 'Alpha' } } } } });
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: '甲' } } } }, doc)).toMatch(/must be an object keyed by enum value/);
+    const report = validateI18n({ zh: { config: { mode: { enumLabels: { a: 'Alpha' } } } } }, doc, 'manifest.i18n');
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.join(' ')).toMatch(/enumLabels\.a is identical to the English schema/);
+  });
+
   test('a language the table does not carry yields nothing', () => {
     expect(pickLocalized({ zh: { name: '钉钉' } }, 'ja')).toEqual({ name: null, description: null, config: {} });
   });
