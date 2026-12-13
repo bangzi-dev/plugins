@@ -15,11 +15,75 @@
 // always present. The host checks the raw object against manifest.json's
 // configSchema before a call reaches the plugin, which is what lets one function
 // at this boundary stand for the shape everywhere below it.
+// How a message @-mentions people, mirroring Uptime Kuma's DingDing
+// notification: nobody, everyone, an explicit mobile list, or an explicit
+// DingTalk user-id list. Only one mode applies per message.
+type Mentioning = 'nobody' | 'everyone' | 'specify-mobiles' | 'specify-users';
+
+interface DingTalkAt {
+  atMobiles: string[];
+  atUserIds: string[];
+  isAtAll: boolean;
+}
+
 interface DingTalkConfig {
   accessToken: string;
   secret: string;
   keyword: string;
+  mentioning: Mentioning;
   atMobiles: string[];
+  atUserIds: string[];
+}
+
+// Mainland mobile numbers only, the same check Uptime Kuma applies before
+// accepting an entry into its mention list.
+const MOBILE_PATTERN = /^1[3-9]\d{9}$/;
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen: string[] = [];
+  for (const item of value) {
+    const trimmed = String(item).trim();
+    if (trimmed && seen.indexOf(trimmed) < 0) seen.push(trimmed);
+  }
+  return seen;
+}
+
+function resolveMentioning(config: Record<string, unknown>, atMobiles: string[], atUserIds: string[]): Mentioning {
+  const declared = config.mentioning;
+  if (declared === 'nobody' || declared === 'everyone' || declared === 'specify-mobiles' || declared === 'specify-users') {
+    return declared;
+  }
+  if (declared !== undefined && declared !== '') {
+    throw new Error('notifier-dingtalk: unknown mentioning mode: ' + String(declared));
+  }
+  // Configs saved before Mentioning existed only carry atMobiles (or
+  // atUserIds); keep mentioning exactly those people, as before.
+  if (atMobiles.length > 0) return 'specify-mobiles';
+  if (atUserIds.length > 0) return 'specify-users';
+  return 'nobody';
+}
+
+function buildAt(config: DingTalkConfig): DingTalkAt {
+  if (config.mentioning === 'everyone') return { atMobiles: [], atUserIds: [], isAtAll: true };
+  if (config.mentioning === 'specify-mobiles') {
+    for (const mobile of config.atMobiles) {
+      if (!MOBILE_PATTERN.test(mobile)) {
+        throw new Error('notifier-dingtalk: invalid mobile number to @: ' + mobile);
+      }
+    }
+    return { atMobiles: config.atMobiles, atUserIds: [], isAtAll: false };
+  }
+  if (config.mentioning === 'specify-users') return { atMobiles: [], atUserIds: config.atUserIds, isAtAll: false };
+  return { atMobiles: [], atUserIds: [], isAtAll: false };
+}
+
+// The at block alone does not render a mention in every client, so the
+// targets are also spelled out in the body, as Uptime Kuma does.
+function mentionSuffix(at: DingTalkAt): string {
+  if (at.isAtAll) return '\n@所有人';
+  const targets = at.atMobiles.concat(at.atUserIds);
+  return targets.length > 0 ? '\n' + targets.map((t) => '@' + t).join(' ') : '';
 }
 
 // The only two fields of the send response this plugin reads.
@@ -42,11 +106,15 @@ function readConfig(config: Record<string, unknown>): DingTalkConfig {
   if (!config || typeof config.accessToken !== 'string' || !config.accessToken) {
     throw new Error('notifier-dingtalk: accessToken is required');
   }
+  const atMobiles = stringList(config.atMobiles);
+  const atUserIds = stringList(config.atUserIds);
   return {
     accessToken: config.accessToken,
     secret: typeof config.secret === 'string' ? config.secret : '',
     keyword: typeof config.keyword === 'string' ? config.keyword : '',
-    atMobiles: Array.isArray(config.atMobiles) ? config.atMobiles.map(String) : [],
+    mentioning: resolveMentioning(config, atMobiles, atUserIds),
+    atMobiles,
+    atUserIds,
   };
 }
 
@@ -101,10 +169,12 @@ function hostErrorReason(cause: unknown): string {
 }
 
 function send(event: BangziEvent, config: DingTalkConfig): { ok: boolean } {
+  const at = buildAt(config);
+  const suffix = mentionSuffix(at);
   const body = {
     msgtype: 'markdown',
-    markdown: { title: withKeyword(TITLE, config.keyword), text: buildText(event, config.keyword) },
-    at: { atMobiles: config.atMobiles, isAtAll: false },
+    markdown: { title: withKeyword(TITLE, config.keyword), text: withKeyword(buildText(event, config.keyword) + suffix, config.keyword) },
+    at,
   };
 
   let response: HostHttpResponse;

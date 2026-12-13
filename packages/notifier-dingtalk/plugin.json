@@ -33,13 +33,33 @@
         "title": "Custom keyword",
         "description": "Fill in when the robot uses the custom keyword security setting; every message will contain it"
       },
+      "mentioning": {
+        "type": "string",
+        "title": "Mentioning",
+        "enum": [
+          "nobody",
+          "everyone",
+          "specify-mobiles",
+          "specify-users"
+        ],
+        "default": "nobody",
+        "description": "Who each message @-mentions: nobody, the whole group, the mobile list below, or the user-id list below"
+      },
       "atMobiles": {
         "type": "array",
         "items": {
           "type": "string"
         },
         "title": "@ mobile numbers",
-        "description": "Phone numbers to @ in every message"
+        "description": "Mainland mobile numbers to @ when Mentioning is \"specify-mobiles\", e.g. 13800000000"
+      },
+      "atUserIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "title": "@ user IDs",
+        "description": "DingTalk user IDs to @ when Mentioning is \"specify-users\""
       }
     }
   },
@@ -60,9 +80,17 @@
           "title": "自定义关键词",
           "description": "机器人启用自定义关键词时填写，每条消息都会包含它"
         },
+        "mentioning": {
+          "title": "@ 方式",
+          "description": "每条消息 @ 谁：不 @、@ 所有人、下方手机号列表中的人、或下方成员 ID 列表中的人"
+        },
         "atMobiles": {
           "title": "@ 手机号",
-          "description": "每条消息中要 @ 的手机号码"
+          "description": "@ 方式为「指定手机号」时要 @ 的大陆手机号，如 13800000000"
+        },
+        "atUserIds": {
+          "title": "@ 成员 ID",
+          "description": "@ 方式为「指定成员」时要 @ 的钉钉成员 ID"
         }
       }
     }
