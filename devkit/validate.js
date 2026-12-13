@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { validateI18n } = require('./i18n');
+const { validateI18n, validateEnumLabels } = require('./i18n');
 
 const HOST_API_VERSION = '1.3.0';
 const KINDS = ['notifier', 'check', 'theme'];
@@ -509,6 +509,16 @@ function validateDir(dir) {
   }
   if (!manifest.configSchema || manifest.configSchema.type !== 'object' || !manifest.configSchema.properties) {
     report.errors.push('manifest.configSchema must be a JSON Schema object with properties');
+  } else {
+    // Root enum labels are display data with the same validity bar as their
+    // localized overrides; validateI18n only sees them when an i18n table
+    // exists, so a plugin with labels but no translations lands here.
+    for (const property of Object.keys(manifest.configSchema.properties)) {
+      const def = manifest.configSchema.properties[property];
+      if (def && def.enumLabels !== undefined) {
+        validateEnumLabels(def.enumLabels, def, 'manifest.configSchema.properties.' + property, report);
+      }
+    }
   }
 
   if (Array.isArray(pkg.files)) validatePluginFiles(pkg.files, manifest, report);

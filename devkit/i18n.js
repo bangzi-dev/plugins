@@ -21,6 +21,53 @@ const MAX_TEXT_LENGTH = 400;
 const LOCALE_TAG = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/;
 const I18N_FIELDS = ['name', 'description', 'config'];
 const CONFIG_I18N_FIELDS = ['title', 'description'];
+// Display labels for enum options, keyed by the stored enum value. The English
+// labels live on the schema property itself (`enumLabels` next to `enum`); a
+// locale block overrides them per value. Fallback is per value, like every
+// other field: locale chain, then the English root labels, then the raw value
+// (the console renders String(option) when no label exists at all).
+const MAX_ENUM_LABEL_LENGTH = 80;
+
+// Validate one enumLabels table against the property's enum values. Shared by
+// the root schema labels and the per-locale overrides: a label for a value the
+// enum does not declare is an error, never a warning, because it can only be a
+// typo for a renamed option and would otherwise drop in silence.
+function validateEnumLabels(labels, propertyDef, label, report) {
+  if (labels === undefined) return;
+  const at = label + '.enumLabels';
+  if (!labels || typeof labels !== 'object' || Array.isArray(labels)) {
+    report.errors.push(at + ' must be an object keyed by enum value');
+    return;
+  }
+  // A registry entry carries no configSchema: there is nothing to check the
+  // keys against, so shape and length are all that can be judged there. The
+  // package manifest always carries the schema, and there a label table on a
+  // property without enum values is an error.
+  if (propertyDef == null) {
+    for (const key of Object.keys(labels)) {
+      const value = labels[key];
+      if (typeof value !== 'string' || value === '') report.errors.push(at + '.' + key + ' must be a non-empty string');
+      else if (value.length > MAX_ENUM_LABEL_LENGTH) report.errors.push(at + '.' + key + ' is ' + value.length + ' characters; an option label must fit in ' + MAX_ENUM_LABEL_LENGTH);
+    }
+    return;
+  }
+  const values = Array.isArray(propertyDef.enum) ? propertyDef.enum.map(String) : null;
+  if (!values) {
+    report.errors.push(at + ' requires the property to declare enum values');
+    return;
+  }
+  for (const key of Object.keys(labels)) {
+    if (values.indexOf(key) < 0) {
+      report.errors.push(at + '.' + key + ' is not one of the property enum values (' + values.join(', ') + ')');
+    }
+    const value = labels[key];
+    if (typeof value !== 'string' || value === '') {
+      report.errors.push(at + '.' + key + ' must be a non-empty string');
+    } else if (value.length > MAX_ENUM_LABEL_LENGTH) {
+      report.errors.push(at + '.' + key + ' is ' + value.length + ' characters; an option label must fit in ' + MAX_ENUM_LABEL_LENGTH);
+    }
+  }
+}
 // CJK, kana and hangul: the scripts the console is likeliest to switch between, and
 // the ones that end up pasted into a name out of convenience.
 function hasEasternScript(text) {
@@ -98,6 +145,15 @@ function pickLocalized(i18n, locale) {
           if (value !== null) out.config[property][field] = value;
         }
       }
+      if (fields.enumLabels && typeof fields.enumLabels === 'object' && !Array.isArray(fields.enumLabels)) {
+        const labels = (out.config[property].enumLabels = out.config[property].enumLabels || {});
+        for (const key of Object.keys(fields.enumLabels)) {
+          if (labels[key] == null) {
+            const value = localizedString(fields.enumLabels, key);
+            if (value !== null) labels[key] = value;
+          }
+        }
+      }
     }
   }
   return out;
@@ -123,6 +179,9 @@ function localize(document, locale) {
       merged[name] = Object.assign({}, properties[name]);
       for (const field of CONFIG_I18N_FIELDS) {
         if (overlay[field] != null) merged[name][field] = overlay[field];
+      }
+      if (overlay.enumLabels) {
+        merged[name].enumLabels = Object.assign({}, properties[name].enumLabels, overlay.enumLabels);
       }
     }
     schema.properties = merged;
@@ -212,7 +271,7 @@ function validateI18n(i18n, document, label) {
         continue;
       }
       for (const key of Object.keys(fields)) {
-        if (CONFIG_I18N_FIELDS.indexOf(key) < 0) {
+        if (key !== 'enumLabels' && CONFIG_I18N_FIELDS.indexOf(key) < 0) {
           report.errors.push(
             name + '.' + locale + '.config.' + property + ' must only contain ' + CONFIG_I18N_FIELDS.join(', ') + ' (got "' + key + '")'
           );
@@ -231,6 +290,14 @@ function validateI18n(i18n, document, label) {
         if (english === fields[key]) {
           report.warnings.push(name + '.' + locale + '.config.' + property + '.' + key + ' is identical to the English schema');
         }
+      }
+      if (fields.enumLabels !== undefined) {
+        validateEnumLabels(
+          fields.enumLabels,
+          properties && properties[property],
+          name + '.' + locale + '.config.' + property,
+          report
+        );
       }
       if (Object.keys(fields).length === 0) {
         report.errors.push(name + '.' + locale + '.config.' + property + ' is empty');
@@ -264,6 +331,11 @@ function normalize(table) {
         for (const key of ['description', 'title']) {
           if (fields[key] !== undefined) value[key] = fields[key];
         }
+        if (fields.enumLabels !== undefined) {
+          const labels = {};
+          for (const key of Object.keys(fields.enumLabels).sort()) labels[key] = fields.enumLabels[key];
+          value.enumLabels = labels;
+        }
         config[property] = value;
       }
       entry.config = config;
@@ -276,6 +348,8 @@ function normalize(table) {
 module.exports = {
   MAX_LOCALES,
   MAX_TEXT_LENGTH,
+  MAX_ENUM_LABEL_LENGTH,
+  validateEnumLabels,
   I18N_FIELDS,
   CONFIG_I18N_FIELDS,
   hasEasternScript,

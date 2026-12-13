@@ -92,6 +92,14 @@ describe('i18n lookup', () => {
     expect(picked.description).toBeNull();
   });
 
+  test('enum label keys must be declared enum values, in every locale and at the root', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'] }, token: { type: 'string', title: 'Token' } } } });
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { a: '甲' } } } } }, doc)).toBe('');
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { c: '丙' } } } } }, doc)).toMatch(/is not one of the property enum values/);
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { a: 'x'.repeat(81) } } } } }, doc)).toMatch(/must fit in 80/);
+    expect(errorsFor({ zh: { config: { token: { enumLabels: { a: '甲' } } } } }, doc)).toMatch(/requires the property to declare enum values/);
+  });
+
   test('a language the table does not carry yields nothing', () => {
     expect(pickLocalized({ zh: { name: '钉钉' } }, 'ja')).toEqual({ name: null, description: null, config: {} });
   });
@@ -107,6 +115,26 @@ describe('i18n lookup', () => {
     // must not become the edit that quietly changes it.
     expect(manifest.name).toBe('DingTalk Group Robot');
     expect(manifest.configSchema.properties.accessToken.title).toBe('Access Token');
+  });
+
+  test('enum labels overlay per value: locale wins, English root fills the rest', () => {
+    const manifest = manifestFor('notifier-dingtalk');
+    const zh = localize(manifest, 'zh');
+    const labels = zh.configSchema.properties.mentioning.enumLabels;
+    expect(labels['specify-mobiles']).toBe('指定手机号');
+    expect(labels.nobody).toBe('不 @');
+    expect(manifest.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
+    const partial = localize(manifest, 'ja');
+    expect(partial.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
+  });
+
+  test('enum labels merge along the locale chain per value', () => {
+    const table = {
+      zh: { config: { mode: { enumLabels: { a: '甲', b: '乙' } } } },
+      'zh-CN': { config: { mode: { enumLabels: { a: '甲一' } } } },
+    };
+    const picked = pickLocalized(table, 'zh-CN');
+    expect(picked.config.mode.enumLabels).toEqual({ a: '甲一', b: '乙' });
   });
 
   test('localize returns the document itself when no locale applies', () => {

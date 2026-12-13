@@ -24,7 +24,13 @@
         },
         "mentioning": {
           "title": "@ 方式",
-          "description": "每条消息 @ 谁：不 @、@ 所有人、下方手机号列表中的人、或下方成员 ID 列表中的人"
+          "description": "每条消息 @ 谁：不 @、@ 所有人、下方手机号列表中的人、或下方成员 ID 列表中的人",
+          "enumLabels": {
+            "nobody": "不 @",
+            "everyone": "@所有人",
+            "specify-mobiles": "指定手机号",
+            "specify-users": "指定成员 ID"
+          }
         },
         "atMobiles": {
           "title": "@ 手机号",
@@ -77,6 +83,12 @@
           "specify-mobiles",
           "specify-users"
         ],
+        "enumLabels": {
+          "nobody": "Don't mention anyone",
+          "everyone": "@everyone",
+          "specify-mobiles": "Mention mobile list",
+          "specify-users": "Mention user list"
+        },
         "default": "nobody",
         "description": "Who each message @-mentions: nobody, the whole group, the mobile list below, or the user-id list below"
       },
