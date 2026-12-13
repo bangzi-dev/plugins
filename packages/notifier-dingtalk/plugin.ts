@@ -17,8 +17,9 @@
 // at this boundary stand for the shape everywhere below it.
 // How a message @-mentions people, mirroring Uptime Kuma's DingDing
 // notification: nobody, everyone, an explicit mobile list, or an explicit
-// DingTalk user-id list. Only one mode applies per message.
-type Mentioning = 'nobody' | 'everyone' | 'specify-mobiles' | 'specify-users';
+// DingTalk user-id list. Only one mode applies per message. The internal
+// `specify-both` exists only for inferring legacy configs (see below).
+type Mentioning = 'nobody' | 'everyone' | 'specify-mobiles' | 'specify-users' | 'specify-both';
 
 interface DingTalkAt {
   atMobiles: string[];
@@ -54,11 +55,13 @@ function resolveMentioning(config: Record<string, unknown>, atMobiles: string[],
   if (declared === 'nobody' || declared === 'everyone' || declared === 'specify-mobiles' || declared === 'specify-users') {
     return declared;
   }
-  if (declared !== undefined && declared !== '') {
-    throw new Error('notifier-dingtalk: unknown mentioning mode: ' + String(declared));
+  if (declared !== undefined && declared !== null && declared !== '') {
+    throw new Error('notifier-dingtalk: unknown mentioning mode');
   }
-  // Configs saved before Mentioning existed only carry atMobiles (or
-  // atUserIds); keep mentioning exactly those people, as before.
+  // Configs saved before Mentioning existed carry only the lists. Before this
+  // field existed both lists went into the at block together, so a legacy
+  // config mentioning both kinds keeps mentioning both.
+  if (atMobiles.length > 0 && atUserIds.length > 0) return 'specify-both';
   if (atMobiles.length > 0) return 'specify-mobiles';
   if (atUserIds.length > 0) return 'specify-users';
   return 'nobody';
@@ -66,15 +69,20 @@ function resolveMentioning(config: Record<string, unknown>, atMobiles: string[],
 
 function buildAt(config: DingTalkConfig): DingTalkAt {
   if (config.mentioning === 'everyone') return { atMobiles: [], atUserIds: [], isAtAll: true };
-  if (config.mentioning === 'specify-mobiles') {
+  if (config.mentioning === 'specify-mobiles' || config.mentioning === 'specify-both') {
+    if (config.atMobiles.length === 0) throw new Error('notifier-dingtalk: a mobile number to @ is required in specify-mobiles mode');
     for (const mobile of config.atMobiles) {
       if (!MOBILE_PATTERN.test(mobile)) {
-        throw new Error('notifier-dingtalk: invalid mobile number to @: ' + mobile);
+        throw new Error('notifier-dingtalk: invalid mobile number to @');
       }
     }
-    return { atMobiles: config.atMobiles, atUserIds: [], isAtAll: false };
   }
+  if (config.mentioning === 'specify-users' || config.mentioning === 'specify-both') {
+    if (config.atUserIds.length === 0) throw new Error('notifier-dingtalk: a user ID to @ is required in specify-users mode');
+  }
+  if (config.mentioning === 'specify-mobiles') return { atMobiles: config.atMobiles, atUserIds: [], isAtAll: false };
   if (config.mentioning === 'specify-users') return { atMobiles: [], atUserIds: config.atUserIds, isAtAll: false };
+  if (config.mentioning === 'specify-both') return { atMobiles: config.atMobiles, atUserIds: config.atUserIds, isAtAll: false };
   return { atMobiles: [], atUserIds: [], isAtAll: false };
 }
 

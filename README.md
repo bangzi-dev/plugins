@@ -233,7 +233,13 @@ status page header, not a tile.
 
 A plugin's text is localizable, optionally and in part. `name`, `description` and
 every `configSchema` property's `title`/`description` are the English defaults, and
-an `i18n` table adds whichever languages its author is willing to keep current:
+an `i18n` table adds whichever languages its author is willing to keep current.
+Enum options are localized the same way: put display labels on the schema property
+as `enumLabels` (keyed by stored enum value, English root, max 80 code points) and
+override them per value under `i18n.<locale>.config.<property>.enumLabels`.
+Resolution is per value — locale chain, then the English root labels, then the raw
+stored value — and the stored value itself never changes. A label for a value the
+`enum` does not declare is a validation error:
 
 ```json
 "i18n": {

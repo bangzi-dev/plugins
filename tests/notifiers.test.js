@@ -102,6 +102,18 @@ describe('notifier-dingtalk', () => {
     expect(JSON.parse(request(host).body).at.atMobiles).toEqual(['13800000000']);
   });
 
+  test('a legacy config with both lists mentions both, and null mode takes the legacy path', () => {
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: null, atMobiles: ['13800000000'], atUserIds: ['user1'] });
+    expect(JSON.parse(request(host).body).at).toEqual({ atMobiles: ['13800000000'], atUserIds: ['user1'], isAtAll: false });
+  });
+
+  test('a list mode with an empty list throws instead of silently mentioning nobody', () => {
+    const { plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-mobiles', atMobiles: [] })).toThrow(/required in specify-mobiles mode/);
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-users', atUserIds: ['  '] })).toThrow(/required in specify-users mode/);
+  });
+
   test('an unknown mentioning mode throws', () => {
     const { plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
     expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'somebody' })).toThrow(/unknown mentioning mode/);

@@ -89,7 +89,6 @@
           "specify-mobiles": "Mention mobile list",
           "specify-users": "Mention user list"
         },
-        "default": "nobody",
         "description": "Who each message @-mentions: nobody, the whole group, the mobile list below, or the user-id list below"
       },
       "atMobiles": {

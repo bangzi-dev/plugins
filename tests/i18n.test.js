@@ -100,6 +100,14 @@ describe('i18n lookup', () => {
     expect(errorsFor({ zh: { config: { token: { enumLabels: { a: '甲' } } } } }, doc)).toMatch(/requires the property to declare enum values/);
   });
 
+  test('root enum labels are judged even with no i18n table, and empty or blank labels fail', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'], enumLabels: { c: '丙' } } } } });
+    expect(errorsFor(undefined, doc)).toMatch(/is not one of the property enum values/);
+    const blank = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'], enumLabels: { a: '   ' } } } } });
+    expect(errorsFor(undefined, blank)).toMatch(/must be a non-empty string/);
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: {} } } } }, documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'] } } } }))).toMatch(/is empty/);
+  });
+
   test('a language the table does not carry yields nothing', () => {
     expect(pickLocalized({ zh: { name: '钉钉' } }, 'ja')).toEqual({ name: null, description: null, config: {} });
   });
@@ -124,6 +132,8 @@ describe('i18n lookup', () => {
     expect(labels['specify-mobiles']).toBe('指定手机号');
     expect(labels.nobody).toBe('不 @');
     expect(manifest.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
+    const partialDoc = localize({ name: 'Demo', configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'], enumLabels: { a: 'A', b: 'B' } } } }, i18n: { zh: { config: { mode: { enumLabels: { a: '甲' } } } } } }, 'zh');
+    expect(partialDoc.configSchema.properties.mode.enumLabels).toEqual({ a: '甲', b: 'B' });
     const partial = localize(manifest, 'ja');
     expect(partial.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
   });
@@ -135,6 +145,13 @@ describe('i18n lookup', () => {
     };
     const picked = pickLocalized(table, 'zh-CN');
     expect(picked.config.mode.enumLabels).toEqual({ a: '甲一', b: '乙' });
+  });
+
+  test('a property or enum value named like an Object member stays an ordinary entry', () => {
+    const table = JSON.parse('{"zh":{"config":{"__proto__":{"title":"污染"},"mode":{"enumLabels":{"toString":"标签"}}}}}');
+    const picked = pickLocalized(table, 'zh');
+    expect({}.title).toBeUndefined();
+    expect(picked.config.mode.enumLabels.toString).toBe('标签');
   });
 
   test('localize returns the document itself when no locale applies', () => {
@@ -264,5 +281,8 @@ describe('i18n in this repository', () => {
     expect(stale.errors.join(' ')).toMatch(/is not a property of configSchema/);
     const clean = validateDir(writePackage(tempDir(), { i18n: { zh: { name: '演示' } } }));
     expect(clean.errors).toEqual([]);
+    // Root labels with no i18n table at all: judged by validateDir's path too.
+    const badRoot = validateDir(writePackage(tempDir(), { configSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['a'], enumLabels: { b: 'Bee' } } } } }));
+    expect(badRoot.errors.join(' ')).toMatch(/is not one of the property enum values/);
   });
 });

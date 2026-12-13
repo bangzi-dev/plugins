@@ -32,11 +32,26 @@ const MAX_ENUM_LABEL_LENGTH = 80;
 // the root schema labels and the per-locale overrides: a label for a value the
 // enum does not declare is an error, never a warning, because it can only be a
 // typo for a renamed option and would otherwise drop in silence.
+function enumLabelValueProblem(value, at) {
+  if (typeof value !== 'string' || value.trim() === '') return at + ' must be a non-empty string';
+  // Length counts code points, matching the host's rune count; String.length
+  // would count surrogate pairs twice and reject labels the host accepts.
+  const length = [...value].length;
+  if (length > MAX_ENUM_LABEL_LENGTH) {
+    return at + ' is ' + length + ' characters; an option label must fit in ' + MAX_ENUM_LABEL_LENGTH;
+  }
+  return null;
+}
+
 function validateEnumLabels(labels, propertyDef, label, report) {
   if (labels === undefined) return;
   const at = label + '.enumLabels';
   if (!labels || typeof labels !== 'object' || Array.isArray(labels)) {
     report.errors.push(at + ' must be an object keyed by enum value');
+    return;
+  }
+  if (Object.keys(labels).length === 0) {
+    report.errors.push(at + ' is empty: omit it until a label is translated');
     return;
   }
   // A registry entry carries no configSchema: there is nothing to check the
@@ -45,9 +60,8 @@ function validateEnumLabels(labels, propertyDef, label, report) {
   // property without enum values is an error.
   if (propertyDef == null) {
     for (const key of Object.keys(labels)) {
-      const value = labels[key];
-      if (typeof value !== 'string' || value === '') report.errors.push(at + '.' + key + ' must be a non-empty string');
-      else if (value.length > MAX_ENUM_LABEL_LENGTH) report.errors.push(at + '.' + key + ' is ' + value.length + ' characters; an option label must fit in ' + MAX_ENUM_LABEL_LENGTH);
+      const problem = enumLabelValueProblem(labels[key], at + '.' + key);
+      if (problem) report.errors.push(problem);
     }
     return;
   }
@@ -60,13 +74,25 @@ function validateEnumLabels(labels, propertyDef, label, report) {
     if (values.indexOf(key) < 0) {
       report.errors.push(at + '.' + key + ' is not one of the property enum values (' + values.join(', ') + ')');
     }
-    const value = labels[key];
-    if (typeof value !== 'string' || value === '') {
-      report.errors.push(at + '.' + key + ' must be a non-empty string');
-    } else if (value.length > MAX_ENUM_LABEL_LENGTH) {
-      report.errors.push(at + '.' + key + ' is ' + value.length + ' characters; an option label must fit in ' + MAX_ENUM_LABEL_LENGTH);
+    const problem = enumLabelValueProblem(labels[key], at + '.' + key);
+    if (problem) report.errors.push(problem);
+  }
+}
+
+// Root schema labels, validated whether or not an i18n table exists. Kept here
+// (with the locale-side check) so both layers share one implementation.
+function validateSchemaEnumLabels(document, report, name) {
+  if (!report) report = { errors: [], warnings: [] };
+  const properties = document && document.configSchema && document.configSchema.properties;
+  if (properties && typeof properties === 'object') {
+    for (const property of Object.keys(properties)) {
+      const def = properties[property];
+      if (def && typeof def === 'object' && def.enumLabels !== undefined) {
+        validateEnumLabels(def.enumLabels, def, (name || 'configSchema') + '.properties.' + property, report);
+      }
     }
   }
+  return report;
 }
 // CJK, kana and hangul: the scripts the console is likeliest to switch between, and
 // the ones that end up pasted into a name out of convenience.
@@ -118,7 +144,9 @@ function localizedString(block, field) {
 // description falls back on its own. A whole-locale fallback would throw away the
 // one translation that exists.
 function pickLocalized(i18n, locale) {
-  const out = { name: null, description: null, config: {} };
+  // Null-prototype maps: a property or enum value literally named __proto__
+  // must become an ordinary entry, never a write onto Object.prototype.
+  const out = { name: null, description: null, config: Object.create(null) };
   if (!i18n || typeof i18n !== 'object') return out;
   const chain = localeChain(locale);
   for (const field of ['name', 'description']) {
@@ -138,7 +166,7 @@ function pickLocalized(i18n, locale) {
     for (const property in config) {
       const fields = config[property];
       if (!fields || typeof fields !== 'object') continue;
-      out.config[property] = out.config[property] || {};
+      if (!Object.prototype.hasOwnProperty.call(out.config, property)) out.config[property] = {};
       for (const field of CONFIG_I18N_FIELDS) {
         if (out.config[property][field] == null) {
           const value = localizedString(fields, field);
@@ -146,9 +174,12 @@ function pickLocalized(i18n, locale) {
         }
       }
       if (fields.enumLabels && typeof fields.enumLabels === 'object' && !Array.isArray(fields.enumLabels)) {
-        const labels = (out.config[property].enumLabels = out.config[property].enumLabels || {});
+        if (!Object.prototype.hasOwnProperty.call(out.config[property], 'enumLabels')) {
+          out.config[property].enumLabels = Object.create(null);
+        }
+        const labels = out.config[property].enumLabels;
         for (const key of Object.keys(fields.enumLabels)) {
-          if (labels[key] == null) {
+          if (!Object.prototype.hasOwnProperty.call(labels, key)) {
             const value = localizedString(fields.enumLabels, key);
             if (value !== null) labels[key] = value;
           }
@@ -172,20 +203,31 @@ function localize(document, locale) {
   if (picked.description !== null) out.description = picked.description;
   const properties = out.configSchema && out.configSchema.properties;
   if (properties) {
-    const schema = Object.assign({}, out.configSchema);
-    const merged = {};
-    for (const name in properties) {
-      const overlay = picked.config[name] || {};
-      merged[name] = Object.assign({}, properties[name]);
+    // Only properties with an overlay are copied; the rest keep their identity
+    // (and non-object subschemas survive untouched), matching the host web.
+    let merged = null;
+    for (const name of Object.keys(picked.config)) {
+      const overlay = picked.config[name];
+      const def = properties[name];
+      if (!def || typeof def !== 'object') continue;
+      if (!merged) merged = Object.assign({}, properties);
+      const copy = Object.assign({}, def);
       for (const field of CONFIG_I18N_FIELDS) {
-        if (overlay[field] != null) merged[name][field] = overlay[field];
+        if (overlay[field] != null) copy[field] = overlay[field];
       }
       if (overlay.enumLabels) {
-        merged[name].enumLabels = Object.assign({}, properties[name].enumLabels, overlay.enumLabels);
+        const labels = Object.create(null);
+        if (def.enumLabels && typeof def.enumLabels === 'object') Object.assign(labels, def.enumLabels);
+        for (const key of Object.keys(overlay.enumLabels)) labels[key] = overlay.enumLabels[key];
+        copy.enumLabels = labels;
       }
+      merged[name] = copy;
     }
-    schema.properties = merged;
-    out.configSchema = schema;
+    if (merged) {
+      const schema = Object.assign({}, out.configSchema);
+      schema.properties = merged;
+      out.configSchema = schema;
+    }
   }
   return out;
 }
@@ -196,6 +238,9 @@ function localize(document, locale) {
 function validateI18n(i18n, document, label) {
   const report = { errors: [], warnings: [] };
   const name = label || 'i18n';
+  // Root labels are schema data, not table data: judge them even when the
+  // plugin carries no i18n table at all.
+  validateSchemaEnumLabels(document, report, name === 'i18n' ? 'configSchema' : name.replace(/\.i18n$/, '') + '.configSchema');
   if (i18n === undefined || i18n === null) return report;
   if (typeof i18n !== 'object' || Array.isArray(i18n)) {
     report.errors.push(name + ' must be an object keyed by locale tag');
@@ -299,6 +344,16 @@ function validateI18n(i18n, document, label) {
           report
         );
       }
+      if (fields.enumLabels && typeof fields.enumLabels === 'object' && !Array.isArray(fields.enumLabels) && properties) {
+        const rootLabels = properties[property] && properties[property].enumLabels;
+        if (rootLabels) {
+          for (const key of Object.keys(fields.enumLabels)) {
+            if (fields.enumLabels[key] === rootLabels[key]) {
+              report.warnings.push(name + '.' + locale + '.config.' + property + '.enumLabels.' + key + ' is identical to the English schema');
+            }
+          }
+        }
+      }
       if (Object.keys(fields).length === 0) {
         report.errors.push(name + '.' + locale + '.config.' + property + ' is empty');
       }
@@ -323,16 +378,16 @@ function normalize(table) {
     for (const field of ['description', 'name']) {
       if (block[field] !== undefined) entry[field] = block[field];
     }
-    if (block.config !== undefined) {
+    if (block.config !== undefined && block.config && typeof block.config === 'object') {
       const config = {};
       for (const property of Object.keys(block.config).sort()) {
-        const fields = block.config[property] || {};
+        const fields = block.config[property] && typeof block.config[property] === 'object' ? block.config[property] : {};
         const value = {};
         for (const key of ['description', 'title']) {
           if (fields[key] !== undefined) value[key] = fields[key];
         }
-        if (fields.enumLabels !== undefined) {
-          const labels = {};
+        if (fields.enumLabels !== undefined && fields.enumLabels && typeof fields.enumLabels === 'object') {
+          const labels = Object.create(null);
           for (const key of Object.keys(fields.enumLabels).sort()) labels[key] = fields.enumLabels[key];
           value.enumLabels = labels;
         }
@@ -350,6 +405,7 @@ module.exports = {
   MAX_TEXT_LENGTH,
   MAX_ENUM_LABEL_LENGTH,
   validateEnumLabels,
+  validateSchemaEnumLabels,
   I18N_FIELDS,
   CONFIG_I18N_FIELDS,
   hasEasternScript,
