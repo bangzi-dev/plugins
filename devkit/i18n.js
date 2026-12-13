@@ -235,12 +235,51 @@ function localize(document, locale) {
 // Structural rules, reported the way validate.js reports them. `document` is
 // whatever carries the English root fields: a manifest.json for a package, a
 // registry.json entry for a community plugin.
+// Conditional visibility/required references (`x-show-when` /
+// `x-required-when`, each a single-key {sibling: value} object): the sibling
+// must be a declared property, and when it declares enum values the required
+// value must be one of them — otherwise the condition can never (or always)
+// hold and the field is silently dead.
+function validateConditionalFields(document, report, name) {
+  const properties = document && document.configSchema && document.configSchema.properties;
+  if (!properties || typeof properties !== 'object') return report;
+  for (const property of Object.keys(properties)) {
+    const def = properties[property];
+    if (!def || typeof def !== 'object') continue;
+    for (const keyword of ['x-show-when', 'x-required-when']) {
+      const raw = def[keyword];
+      if (raw === undefined) continue;
+      const at = name + '.properties.' + property + '.' + keyword;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length !== 1) {
+        report.errors.push(at + ' must be a single-key {sibling: value} object');
+        continue;
+      }
+      const key = Object.keys(raw)[0];
+      if (!Object.prototype.hasOwnProperty.call(properties, key)) {
+        report.errors.push(at + ' references unknown property "' + key + '"');
+        continue;
+      }
+      if (typeof raw[key] !== 'string') {
+        report.errors.push(at + ' value must be a string');
+        continue;
+      }
+      const sibling = properties[key];
+      if (sibling && Array.isArray(sibling.enum) && sibling.enum.map(String).indexOf(raw[key]) < 0) {
+        report.errors.push(at + ' value "' + raw[key] + '" is not one of ' + key + ' enum values (' + sibling.enum.map(String).join(', ') + ')');
+      }
+    }
+  }
+  return report;
+}
+
 function validateI18n(i18n, document, label) {
   const report = { errors: [], warnings: [] };
   const name = label || 'i18n';
   // Root labels are schema data, not table data: judge them even when the
   // plugin carries no i18n table at all.
-  validateSchemaEnumLabels(document, report, name === 'i18n' ? 'configSchema' : name.replace(/\.i18n$/, '') + '.configSchema');
+  const schemaName = name === 'i18n' ? 'configSchema' : name.replace(/\.i18n$/, '') + '.configSchema';
+  validateSchemaEnumLabels(document, report, schemaName);
+  validateConditionalFields(document, report, schemaName);
   if (i18n === undefined || i18n === null) return report;
   if (typeof i18n !== 'object' || Array.isArray(i18n)) {
     report.errors.push(name + ' must be an object keyed by locale tag');
@@ -406,6 +445,7 @@ module.exports = {
   MAX_ENUM_LABEL_LENGTH,
   validateEnumLabels,
   validateSchemaEnumLabels,
+  validateConditionalFields,
   I18N_FIELDS,
   CONFIG_I18N_FIELDS,
   hasEasternScript,

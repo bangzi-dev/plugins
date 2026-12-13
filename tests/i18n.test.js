@@ -116,6 +116,33 @@ describe('i18n lookup', () => {
     expect(report.warnings.join(' ')).toMatch(/enumLabels\.a is identical to the English schema/);
   });
 
+  test('conditional field references must name a sibling and a declared value', () => {
+    const doc = documentFor({
+      configSchema: {
+        type: 'object',
+        properties: {
+          mentioning: { enum: ['nobody', 'specify-mobiles'] },
+          atMobiles: { type: 'array', 'x-show-when': { mentioning: 'specify-mobiles' } },
+        },
+      },
+    });
+    expect(errorsFor(undefined, doc)).toBe('');
+    const badSibling = documentFor({
+      configSchema: { type: 'object', properties: { atMobiles: { type: 'array', 'x-show-when': { nope: 'x' } } } },
+    });
+    expect(errorsFor(undefined, badSibling)).toMatch(/references unknown property/);
+    const badValue = documentFor({
+      configSchema: {
+        type: 'object',
+        properties: {
+          mentioning: { enum: ['nobody'] },
+          atMobiles: { type: 'array', 'x-required-when': { mentioning: 'specify-mobiles' } },
+        },
+      },
+    });
+    expect(errorsFor(undefined, badValue)).toMatch(/is not one of mentioning enum values/);
+  });
+
   test('a language the table does not carry yields nothing', () => {
     expect(pickLocalized({ zh: { name: '钉钉' } }, 'ja')).toEqual({ name: null, description: null, config: {} });
   });
