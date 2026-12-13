@@ -370,11 +370,11 @@ function validateManifestShape(manifest, report) {
   }
   // Every field of the table is optional, including the locales in it: a plugin states
   // the languages its author is willing to stand behind and leaves the rest English.
-  if (manifest.i18n !== undefined) {
-    const i18n = validateI18n(manifest.i18n, manifest, 'manifest.i18n');
-    for (const error of i18n.errors) report.errors.push(error);
-    for (const warning of i18n.warnings) report.warnings.push(warning);
-  }
+  // Always called: root enumLabels are schema data and must be judged even
+  // when the plugin carries no i18n table.
+  const i18n = validateI18n(manifest.i18n, manifest, 'manifest.i18n');
+  for (const error of i18n.errors) report.errors.push(error);
+  for (const warning of i18n.warnings) report.warnings.push(warning);
   return true;
 }
 

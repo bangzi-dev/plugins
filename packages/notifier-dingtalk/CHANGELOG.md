@@ -7,6 +7,12 @@ and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- A Mentioning mode, following Uptime Kuma's DingDing notification: nobody, @everyone, an explicit mobile list, or an explicit DingTalk user-id list. Mobile numbers are validated as mainland numbers and the mentioned targets are also spelled out in the message body. Configs saved before this field existed keep mentioning the previously configured mobile numbers.
+
 ## [1.1.1] - 2026-12-11
 
 ### Changed

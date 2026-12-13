@@ -55,7 +55,8 @@ describe('notifier-dingtalk', () => {
 
     const body = JSON.parse(req.body);
     expect(body.msgtype).toBe('markdown');
-    expect(body.at).toEqual({ atMobiles: ['13800000000'], isAtAll: false });
+    expect(body.at).toEqual({ atMobiles: ['13800000000'], atUserIds: [], isAtAll: false });
+    expect(body.markdown.text).toContain('@13800000000');
     expect(body.markdown.text).toContain('DOWN: API is unreachable');
     expect(body.markdown.text).toContain('https://api.example.com');
     expect(body.markdown.text).toContain('502');
@@ -74,6 +75,48 @@ describe('notifier-dingtalk', () => {
     expect(body.markdown.text.indexOf('监控')).toBe(0);
     expect(body.markdown.title.indexOf('监控')).toBe(0);
     expect(body.at.atMobiles).toEqual([]);
+    expect(body.at).toEqual({ atMobiles: [], atUserIds: [], isAtAll: false });
+  });
+
+  test('mentioning everyone sets isAtAll and spells it out', () => {
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'everyone', atMobiles: ['13800000000'] });
+    const body = JSON.parse(request(host).body);
+    expect(body.at).toEqual({ atMobiles: [], atUserIds: [], isAtAll: true });
+    expect(body.markdown.text).toContain('@所有人');
+  });
+
+  test('mentioning specific users uses atUserIds, not mobiles', () => {
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-users', atUserIds: ['user1', ' user1 ', 'user2'], atMobiles: ['13800000000'] });
+    const body = JSON.parse(request(host).body);
+    expect(body.at).toEqual({ atMobiles: [], atUserIds: ['user1', 'user2'], isAtAll: false });
+    expect(body.markdown.text).toContain('@user1 @user2');
+  });
+
+  test('specify-mobiles validates mainland numbers and dedupes', () => {
+    const bad = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    expect(() => bad.plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-mobiles', atMobiles: ['12345'] })).toThrow(/invalid mobile number/);
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-mobiles', atMobiles: ['13800000000', ' 13800000000 '] });
+    expect(JSON.parse(request(host).body).at.atMobiles).toEqual(['13800000000']);
+  });
+
+  test('a legacy config with both lists mentions both, and null mode takes the legacy path', () => {
+    const { host, plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: null, atMobiles: ['13800000000'], atUserIds: ['user1'] });
+    expect(JSON.parse(request(host).body).at).toEqual({ atMobiles: ['13800000000'], atUserIds: ['user1'], isAtAll: false });
+  });
+
+  test('a list mode with an empty list throws instead of silently mentioning nobody', () => {
+    const { plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-mobiles', atMobiles: [] })).toThrow(/required in specify-mobiles mode/);
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'specify-users', atUserIds: ['  '] })).toThrow(/required in specify-users mode/);
+  });
+
+  test('an unknown mentioning mode throws', () => {
+    const { plugin } = setup('notifier-dingtalk', ok('{"errcode":0}'));
+    expect(() => plugin.notify(EVENT, { accessToken: 'TOKEN', mentioning: 'somebody' })).toThrow(/unknown mentioning mode/);
   });
 
   test('a DingTalk error code throws', () => {

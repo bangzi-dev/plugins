@@ -92,6 +92,57 @@ describe('i18n lookup', () => {
     expect(picked.description).toBeNull();
   });
 
+  test('enum label keys must be declared enum values, in every locale and at the root', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'] }, token: { type: 'string', title: 'Token' } } } });
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { a: '甲' } } } } }, doc)).toBe('');
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { c: '丙' } } } } }, doc)).toMatch(/is not one of the property enum values/);
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: { a: 'x'.repeat(81) } } } } }, doc)).toMatch(/must fit in 80/);
+    expect(errorsFor({ zh: { config: { token: { enumLabels: { a: '甲' } } } } }, doc)).toMatch(/requires the property to declare enum values/);
+  });
+
+  test('root enum labels are judged even with no i18n table, and empty or blank labels fail', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'], enumLabels: { c: '丙' } } } } });
+    expect(errorsFor(undefined, doc)).toMatch(/is not one of the property enum values/);
+    const blank = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'], enumLabels: { a: '   ' } } } } });
+    expect(errorsFor(undefined, blank)).toMatch(/must be a non-empty string/);
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: {} } } } }, documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'] } } } }))).toMatch(/is empty/);
+  });
+
+  test('a non-object enumLabels table and an untranslated copy are reported', () => {
+    const doc = documentFor({ configSchema: { type: 'object', properties: { mode: { enum: ['a'], enumLabels: { a: 'Alpha' } } } } });
+    expect(errorsFor({ zh: { config: { mode: { enumLabels: '甲' } } } }, doc)).toMatch(/must be an object keyed by enum value/);
+    const report = validateI18n({ zh: { config: { mode: { enumLabels: { a: 'Alpha' } } } } }, doc, 'manifest.i18n');
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.join(' ')).toMatch(/enumLabels\.a is identical to the English schema/);
+  });
+
+  test('conditional field references must name a sibling and a declared value', () => {
+    const doc = documentFor({
+      configSchema: {
+        type: 'object',
+        properties: {
+          mentioning: { enum: ['nobody', 'specify-mobiles'] },
+          atMobiles: { type: 'array', 'x-show-when': { mentioning: 'specify-mobiles' } },
+        },
+      },
+    });
+    expect(errorsFor(undefined, doc)).toBe('');
+    const badSibling = documentFor({
+      configSchema: { type: 'object', properties: { atMobiles: { type: 'array', 'x-show-when': { nope: 'x' } } } },
+    });
+    expect(errorsFor(undefined, badSibling)).toMatch(/references unknown property/);
+    const badValue = documentFor({
+      configSchema: {
+        type: 'object',
+        properties: {
+          mentioning: { enum: ['nobody'] },
+          atMobiles: { type: 'array', 'x-required-when': { mentioning: 'specify-mobiles' } },
+        },
+      },
+    });
+    expect(errorsFor(undefined, badValue)).toMatch(/is not one of mentioning enum values/);
+  });
+
   test('a language the table does not carry yields nothing', () => {
     expect(pickLocalized({ zh: { name: '钉钉' } }, 'ja')).toEqual({ name: null, description: null, config: {} });
   });
@@ -107,6 +158,35 @@ describe('i18n lookup', () => {
     // must not become the edit that quietly changes it.
     expect(manifest.name).toBe('DingTalk Group Robot');
     expect(manifest.configSchema.properties.accessToken.title).toBe('Access Token');
+  });
+
+  test('enum labels overlay per value: locale wins, English root fills the rest', () => {
+    const manifest = manifestFor('notifier-dingtalk');
+    const zh = localize(manifest, 'zh');
+    const labels = zh.configSchema.properties.mentioning.enumLabels;
+    expect(labels['specify-mobiles']).toBe('指定手机号');
+    expect(labels.nobody).toBe('不 @');
+    expect(manifest.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
+    const partialDoc = localize({ name: 'Demo', configSchema: { type: 'object', properties: { mode: { enum: ['a', 'b'], enumLabels: { a: 'A', b: 'B' } } } }, i18n: { zh: { config: { mode: { enumLabels: { a: '甲' } } } } } }, 'zh');
+    expect(partialDoc.configSchema.properties.mode.enumLabels).toEqual({ a: '甲', b: 'B' });
+    const partial = localize(manifest, 'ja');
+    expect(partial.configSchema.properties.mentioning.enumLabels['specify-mobiles']).toBe('Mention mobile list');
+  });
+
+  test('enum labels merge along the locale chain per value', () => {
+    const table = {
+      zh: { config: { mode: { enumLabels: { a: '甲', b: '乙' } } } },
+      'zh-CN': { config: { mode: { enumLabels: { a: '甲一' } } } },
+    };
+    const picked = pickLocalized(table, 'zh-CN');
+    expect(picked.config.mode.enumLabels).toEqual({ a: '甲一', b: '乙' });
+  });
+
+  test('a property or enum value named like an Object member stays an ordinary entry', () => {
+    const table = JSON.parse('{"zh":{"config":{"__proto__":{"title":"污染"},"mode":{"enumLabels":{"toString":"标签"}}}}}');
+    const picked = pickLocalized(table, 'zh');
+    expect({}.title).toBeUndefined();
+    expect(picked.config.mode.enumLabels.toString).toBe('标签');
   });
 
   test('localize returns the document itself when no locale applies', () => {
@@ -236,5 +316,8 @@ describe('i18n in this repository', () => {
     expect(stale.errors.join(' ')).toMatch(/is not a property of configSchema/);
     const clean = validateDir(writePackage(tempDir(), { i18n: { zh: { name: '演示' } } }));
     expect(clean.errors).toEqual([]);
+    // Root labels with no i18n table at all: judged by validateDir's path too.
+    const badRoot = validateDir(writePackage(tempDir(), { configSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['a'], enumLabels: { b: 'Bee' } } } } }));
+    expect(badRoot.errors.join(' ')).toMatch(/is not one of the property enum values/);
   });
 });

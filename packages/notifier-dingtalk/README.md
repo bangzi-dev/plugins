@@ -23,7 +23,11 @@ Sends Bangzi up/down notifications to a DingTalk group robot.
 | Access Token | yes | `access_token` from the webhook URL |
 | Signing secret | no | Enables signing mode; leave empty for keyword mode |
 | Custom keyword | no | Prefixed to messages that do not already contain it |
-| @ mobile numbers | no | Array of phone numbers to @ on every message |
+| Mentioning | no | `nobody` (default), `everyone`, `specify-mobiles`, or `specify-users`, like Uptime Kuma's DingDing notification |
+| @ mobile numbers | no | Mainland numbers validated and @-mentioned when Mentioning is `specify-mobiles`; also spelled out in the message body |
+| @ user IDs | no | DingTalk user IDs @-mentioned when Mentioning is `specify-users` |
+
+Configs saved before Mentioning existed keep mentioning their configured mobile numbers. |
 
 ## Notes
 

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-10T00:00:00.000Z",
+  "updatedAt": "2026-12-13T11:50:21.395Z",
   "plugins": [
     {
       "id": "check-mongodb",
@@ -165,7 +165,7 @@
     {
       "id": "notifier-dingtalk",
       "name": "DingTalk Group Robot",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "description": "Push uptime alerts to a DingTalk group robot, supporting both signing mode and custom-keyword mode",
       "i18n": {
         "zh": {
@@ -184,9 +184,23 @@
               "title": "自定义关键词",
               "description": "机器人启用自定义关键词时填写，每条消息都会包含它"
             },
+            "mentioning": {
+              "title": "@ 方式",
+              "description": "每条消息 @ 谁：不 @、@ 所有人、下方手机号列表中的人、或下方成员 ID 列表中的人",
+              "enumLabels": {
+                "nobody": "不 @",
+                "everyone": "@所有人",
+                "specify-mobiles": "指定手机号",
+                "specify-users": "指定成员 ID"
+              }
+            },
             "atMobiles": {
               "title": "@ 手机号",
-              "description": "每条消息中要 @ 的手机号码"
+              "description": "@ 方式为「指定手机号」时要 @ 的大陆手机号，如 13800000000"
+            },
+            "atUserIds": {
+              "title": "@ 成员 ID",
+              "description": "@ 方式为「指定成员」时要 @ 的钉钉成员 ID"
             }
           }
         }
