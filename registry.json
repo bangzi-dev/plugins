@@ -210,7 +210,7 @@
       "source": "official",
       "kind": "notifier",
       "hostApiVersion": "^1.0.0",
-      "integrity": "sha256:cec9b00b98d11e1f6aecfee7bc1001478a9d1f8a55930e76a492ea19ab3655be",
+      "integrity": "sha256:89571fb4db58a6f2f93932b282adbe3ba5d5720fa41e91014c8afc22f2e47736",
       "homepage": "https://github.com/bangzi-dev/plugins/tree/main/packages/notifier-dingtalk",
       "icon": "packages/notifier-dingtalk/icon.svg"
     },
